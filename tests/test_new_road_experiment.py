@@ -28,6 +28,8 @@ def fixture_files(tmp_path):
             "before_source": ["independent-before-date"] * 5,
             "after_source": ["independent-after-date"] * 5,
             "reviewer": ["reviewer"] * 5,
+            "region": ["A", "A", "B", "B", "B"],
+            "notes": [""] * 5,
         }
     )
     df.to_csv(review, index=False)
@@ -70,7 +72,9 @@ def test_metrics_use_only_heldout_known_labels_and_do_not_approve_publication(tm
     assert 0 < low < 0.5 < high < 1
 
 
-@pytest.mark.parametrize("change", ["split", "missing", "pending", "source"])
+@pytest.mark.parametrize(
+    "change", ["split", "missing", "pending", "source", "whitespace", "reviewer", "columns"]
+)
 def test_review_rejects_changed_splits_missing_ids_and_incomplete_labels(tmp_path, change):
     review, manifest, _, _ = fixture_files(tmp_path)
     df = exp.read_csv(review)
@@ -80,8 +84,14 @@ def test_review_rejects_changed_splits_missing_ids_and_incomplete_labels(tmp_pat
         df = df.iloc[1:]
     elif change == "pending":
         df.loc[0, "review_status"] = "pending"
-    else:
+    elif change == "source":
         df.loc[0, "before_source"] = ""
+    elif change == "whitespace":
+        df.loc[0, "after_source"] = "  \t "
+    elif change == "reviewer":
+        df.loc[0, "reviewer"] = "  "
+    else:
+        df = df.drop(columns="reviewer")
     df.to_csv(review, index=False)
     with pytest.raises(ValueError):
         exp.reviewed(review, manifest)
@@ -92,6 +102,37 @@ def test_evaluation_rejects_modified_predictions(tmp_path):
     files[2].write_text(files[2].read_text().replace("no_change", "construction_detected"))
     with pytest.raises(ValueError, match="artifact changed"):
         exp.evaluate(*files)
+
+
+def test_rejected_rows_require_reasons_and_remain_in_report_counts(tmp_path):
+    review, manifest, predictions, run = fixture_files(tmp_path)
+    df = exp.read_csv(review)
+    df.loc[0, "review_status"] = "rejected"
+    df.loc[0, "notes"] = "   "
+    df.to_csv(review, index=False)
+    with pytest.raises(ValueError, match="exclusion reason"):
+        exp.reviewed(review, manifest)
+    df.loc[0, "notes"] = "Existing alignment, not a new road"
+    df.to_csv(review, index=False)
+    pred = exp.read_csv(predictions).iloc[1:]
+    pred.to_csv(predictions, index=False)
+    record = json.loads(run.read_text())
+    record.update(review_sha256=exp.digest(review), predictions_sha256=exp.digest(predictions))
+    run.write_text(json.dumps(record))
+    report = exp.evaluate(review, manifest, predictions, run)
+    assert report["sample_count"] == 5
+    assert report["rejected_count"] == 1
+    assert report["review_counts_by_split"] == {
+        "evaluation": {"approved": 3, "rejected": 1},
+        "tuning": {"approved": 1, "rejected": 0},
+    }
+    assert {"region": "A", "split": "evaluation", "review_status": "rejected", "count": 1} in (
+        report["regional_counts"]
+    )
+    assert report["evaluation_label_counts"] == {"built": 1, "not_visible": 1, "cannot_tell": 1}
+    assert report["detection_on_built"]["denominator"] == 1
+    assert report["evaluation_class_counts"]["construction_detected"] == 0
+    assert sum(report["evaluation_class_counts"].values()) == 3
 
 
 def test_preparation_is_deterministic_balanced_and_does_not_overwrite(tmp_path, monkeypatch):
@@ -131,9 +172,21 @@ def test_date_windows_never_overlap_construction_or_use_future_imagery():
     assert imagery.windows("2026-01-01", "2026-06-01", date(2026, 12, 7)) is None
     assert imagery.windows("2021-06-01", "2020-06-01", date(2026, 12, 7)) is None
     assert imagery.windows(None, None, date(2026, 12, 7)) is None
+    assert imagery.windows("0001-01-01", "2020-01-01", date(2026, 12, 7)) is None
+    assert imagery.windows("2020-01-01", "9999-12-31", date(2026, 12, 7)) is None
 
 
-def test_poor_clear_coverage_abstains_instead_of_reporting_no_change(monkeypatch):
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"valid_pixels": 1},
+        {"valid_pixels": float("nan")},
+        {"ndbi": float("nan")},
+        {"ndvi": float("inf")},
+        {"bsi": None},
+    ],
+)
+def test_poor_clear_coverage_abstains_instead_of_reporting_no_change(monkeypatch, overrides):
     row = SimpleNamespace(
         contractId="001",
         startDate="2020-06-01",
@@ -151,7 +204,8 @@ def test_poor_clear_coverage_abstains_instead_of_reporting_no_change(monkeypatch
             "ndbi": 0.1,
             "ndvi": 0.1,
             "bsi": 0.1,
-            "valid_pixels": 1,
+            "valid_pixels": 2000,
+            **overrides,
         },
     )
     result = imagery.assess(ee, row, date(2026, 12, 7), 500, "mean")
@@ -184,6 +238,13 @@ def test_completed_runner_records_provenance_and_complete_ids(tmp_path, monkeypa
     record = json.loads(out.with_suffix(".run.json").read_text())
     assert record["predictions_sha256"] == exp.digest(out)
     assert record["scale_m"] == 20 and record["window_days"] == 365
+    assert record["collection"] == imagery.COLLECTION
+    assert record["completed_at_utc"].endswith("+00:00")
+    for name, filename in [
+        ("calibration", "calibrate_classifier.py"),
+        ("candidate_selection", "category_candidates.py"),
+    ]:
+        assert record["code_sha256"][name] == exp.digest(Path(exp.__file__).with_name(filename))
     assert len(exp.read_csv(out)) == 5
     assert (
         exp.evaluate(review, manifest, out, out.with_suffix(".run.json"))["inconclusive_on_known"][
@@ -260,3 +321,27 @@ def test_failed_run_keeps_partial_results_without_run_manifest(tmp_path, monkeyp
         exp.run(parquet, review, manifest, out, 500, "mean", date(2026, 12, 7))
     assert exp.read_csv(out.with_suffix(".partial.csv"))["contractId"].tolist() == ["001", "002"]
     assert not out.exists() and not out.with_suffix(".run.json").exists()
+
+
+@pytest.mark.parametrize("threshold", [0, -0.1, float("nan"), float("inf")])
+def test_invalid_thresholds_fail_before_earth_engine_access(tmp_path, monkeypatch, threshold):
+    import calibrate_classifier
+
+    from ghostwatch.config import get_settings
+
+    review, manifest, _, _ = fixture_files(tmp_path)
+    parquet = tmp_path / "source.parquet"
+    parquet.write_text("fixture parquet")
+    frozen = json.loads(manifest.read_text())
+    frozen["parquet_sha256"] = exp.digest(parquet)
+    manifest.write_text(json.dumps(frozen))
+    source = pd.DataFrame({"contractId": ["001", "002", "003", "004", "005"]})
+    monkeypatch.setattr(exp, "candidates", lambda _: source.copy())
+    monkeypatch.setattr(get_settings(), "ndbi_change_threshold", threshold)
+
+    def unexpected_access():
+        pytest.fail("Invalid thresholds must be rejected before Earth Engine initialization")
+
+    monkeypatch.setattr(calibrate_classifier, "init_gee", unexpected_access)
+    with pytest.raises(ValueError, match="finite and positive"):
+        exp.run(parquet, review, manifest, tmp_path / "run.csv", 500, "mean", date(2026, 12, 7))
