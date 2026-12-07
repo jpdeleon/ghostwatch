@@ -62,7 +62,7 @@ export default function MethodologyPage() {
             The Core Insight
           </h2>
           <p className="mb-4 text-sm leading-relaxed" style={{ color: "var(--color-text-secondary)" }}>
-            When humans build things, the Earth's surface changes in predictable ways:
+            When humans build things, the Earth&apos;s surface changes in predictable ways:
           </p>
           <div className="space-y-3">
             {[
