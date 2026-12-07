@@ -87,9 +87,25 @@ def reduce_points(ee, idx_img, rows, buffer_m, reducer_obj, suffix):
     return res
 
 
+def filter_contract_ids(df: pd.DataFrame, path: Path) -> pd.DataFrame:
+    """Restrict calibration to a reviewed CSV allowlist; reject an empty selection."""
+    ids = pd.read_csv(path, dtype={"contractId": str})["contractId"].dropna()
+    selected = df.loc[df["contractId"].astype(str).isin(ids)].copy()
+    missing = set(ids) - set(selected["contractId"].astype(str))
+    if missing:
+        raise ValueError(
+            f"Allowlist contains {len(missing)} IDs not eligible "
+            "(category, status, location or infraYear)"
+        )
+    if selected.empty:
+        raise ValueError("Contract allowlist selects no eligible projects")
+    return selected
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--category", default="flood control and drainage")
+    ap.add_argument("--contract-ids", type=Path, help="CSV with reviewed contractId allowlist")
     ap.add_argument("--sample", type=int, default=0, help="0 = all completed+geocoded")
     ap.add_argument("--out", default="tmp/calib.csv")
     ap.add_argument("--buffer", type=int, default=500)
@@ -105,6 +121,8 @@ def main():
     sub["infraYear"] = pd.to_numeric(sub["infraYear"], errors="coerce")
     sub = sub.dropna(subset=["infraYear"])
     sub["infraYear"] = sub["infraYear"].astype(int)
+    if args.contract_ids:
+        sub = filter_contract_ids(sub, args.contract_ids)
     print(f"[calib] {args.category}: {len(sub)} completed+geocoded candidates")
 
     if args.sample and args.sample < len(sub):
