@@ -7,7 +7,13 @@ import type {
 // Static deploy: the Python pipeline bakes real DPWH + satellite data into
 // /public/data/*.json at build time. There is no backend at request time —
 // the browser reads these files directly off the Vercel edge.
-const DATA = "/data";
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const DATA = `${BASE}/data`;
+
+/** Prefix a root-absolute public path (e.g. "/data/tiles/x.png") with the deploy base path. */
+export function withBase(path: string): string {
+  return path.startsWith("/") ? `${BASE}${path}` : path;
+}
 
 async function getJSON<T>(file: string): Promise<T> {
   const res = await fetch(`${DATA}/${file}`);

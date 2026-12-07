@@ -19,6 +19,7 @@ import {
 import BeforeAfterSlider from "@/components/satellite/BeforeAfterSlider";
 import WaybackComparison, { type WaybackRelease } from "@/components/satellite/WaybackComparison";
 import type { Project, VerificationStatus, VerificationResult } from "@/types/project";
+import { withBase } from "@/lib/api";
 
 type MapStyle = "streets" | "satellite" | "light";
 
@@ -131,7 +132,7 @@ export default function ProjectMap() {
 
   useEffect(() => {
     setLoading(true);
-    fetch("/data/projects.json")
+    fetch(withBase("/data/projects.json"))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((resp) => {
         const features = resp?.data?.features ?? [];
@@ -149,12 +150,12 @@ export default function ProjectMap() {
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
 
-    fetch("/data/cases.json")
+    fetch(withBase("/data/cases.json"))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((resp) => setCases(resp?.data ?? []))
       .catch(() => setCases([]));
 
-    fetch("/data/wayback.json")
+    fetch(withBase("/data/wayback.json"))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((resp) => setWaybackReleases(resp?.releases ?? []))
       .catch(() => setWaybackReleases([]));

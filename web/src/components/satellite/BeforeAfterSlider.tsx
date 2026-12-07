@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Layers, MoveHorizontal } from "lucide-react";
 import { VERIFICATION_COLORS, VERIFICATION_LABELS } from "@/lib/constants";
+import { withBase } from "@/lib/api";
 
 interface BeforeAfterSliderProps {
   beforeUrl: string | null;
@@ -113,7 +114,7 @@ export default function BeforeAfterSlider({
     >
       {beforeUrl && (
         <img
-          src={beforeUrl}
+          src={withBase(beforeUrl)}
           alt="Before satellite imagery"
           className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
@@ -121,7 +122,7 @@ export default function BeforeAfterSlider({
       )}
       {afterUrl && (
         <img
-          src={afterUrl}
+          src={withBase(afterUrl)}
           alt="After satellite imagery"
           className="absolute inset-0 h-full w-full object-cover"
           style={{
