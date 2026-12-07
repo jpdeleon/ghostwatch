@@ -78,6 +78,13 @@ repairs and resurfacing and must not be used for this experiment. Calibration al
 requires a numeric `infraYear`, so remove candidates without one before approving
 the allowlist. Earth Engine credentials are required to run the imagery step.
 
+## Bridge assessment experiment
+
+[The new-bridge proposal](bridge-assessment-proposal.md) covers a separate experiment
+for completed new crossings, with reproducible keyword pools and independent imagery
+review. Its geometry and width parameters are hypotheses to validate before any
+bridge tiers ship. Bridges remain context today.
+
 ## Suggested order
 
 1. **New roads.** Start with the reviewed shortlist and allowlist command above.

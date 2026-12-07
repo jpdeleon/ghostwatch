@@ -1,4 +1,4 @@
-"""Reproduce category keyword counts and export a conservative new-road allowlist."""
+"""Reproduce category keyword counts and export road or bridge candidate shortlists."""
 
 from __future__ import annotations
 
@@ -50,10 +50,47 @@ def new_roads(df: pd.DataFrame) -> pd.DataFrame:
     ].copy()
 
 
+BRIDGE_EXISTING = r"\b(?:repair\w*|rehab\w*|retrofit\w*|widen\w*|maintenance)\b"
+BRIDGE_REPLACEMENT = r"\b(?:replac\w*|reconstruct\w*)\b"
+BRIDGE_NEW = r"\bconstruction\s+of\b|\bnew\s+(?:bridge\w*|flyover\w*|interchange\w*)\b"
+BRIDGE_STRUCTURE = r"\b(?:bridge\w*|flyover\w*|interchange\w*)\b"
+BRIDGE_PEDESTRIAN = r"\b(?:hanging|foot[\s-]*bridge\w*|pedestrian)\b"
+
+
+def bridge_groups(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Description-based pools; candidates still require independent imagery review."""
+    components = df["componentCategories"].fillna("").str.casefold().str.split(",")
+    bridge = df.loc[components.map(lambda parts: "bridges" in {p.strip() for p in parts})]
+    text = bridge["description"].fillna("").str.casefold()
+    existing = text.str.contains(BRIDGE_EXISTING)
+    replacement = ~existing & text.str.contains(BRIDGE_REPLACEMENT)
+    new = (
+        ~existing & ~replacement & text.str.contains(BRIDGE_NEW)
+        & text.str.contains(BRIDGE_STRUCTURE)
+    )
+    pedestrian = new & text.str.contains(BRIDGE_PEDESTRIAN)
+    candidates = bridge.loc[new & ~pedestrian]
+    road_component = candidates["componentCategories"].str.casefold().str.split(",").map(
+        lambda parts: "roads" in {p.strip() for p in parts}
+    )
+    return {
+        "All completed, geocoded bridge-component contracts": bridge,
+        "Repair / rehabilitation / retrofit / widening / maintenance": bridge.loc[existing],
+        "Replacement / reconstruction (after excluding the row above)": bridge.loc[replacement],
+        "New-construction keyword pool (after both exclusions)": bridge.loc[new],
+        "Of that pool: hanging / footbridges / pedestrian": bridge.loc[pedestrian],
+        "Remaining new-bridge candidates": candidates,
+        "Of those candidates: also a Roads component": candidates.loc[road_component],
+        "Other / unmatched descriptions": bridge.loc[~existing & ~replacement & ~new],
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--parquet", type=Path, default=PARQUET)
     ap.add_argument("--new-roads-out", type=Path, help="CSV allowlist for calibration")
+    ap.add_argument("--bridges", action="store_true", help="Report bridge keyword pools")
+    ap.add_argument("--bridge-candidates-out", type=Path, help="CSV for manual bridge review")
     args = ap.parse_args()
     df = completed_geocoded(pd.read_parquet(args.parquet))
     roads = new_roads(df)
@@ -67,6 +104,18 @@ def main() -> None:
     for name, pool in pools.items():
         budget = pd.to_numeric(pool["budget"], errors="coerce").sum() / 1e9
         print(f"| {name} | {len(pool):,} | {budget:,.2f} |")
+    if args.bridges or args.bridge_candidates_out:
+        groups = bridge_groups(df)
+        print("\n| Bridge keyword pool | Contracts | Full budgets (₱B) |")
+        print("|---|---:|---:|")
+        for name, pool in groups.items():
+            budget = pd.to_numeric(pool["budget"], errors="coerce").sum() / 1e9
+            print(f"| {name} | {len(pool):,} | {budget:,.2f} |")
+        if args.bridge_candidates_out:
+            args.bridge_candidates_out.parent.mkdir(parents=True, exist_ok=True)
+            groups["Remaining new-bridge candidates"][["contractId", "description"]].to_csv(
+                args.bridge_candidates_out, index=False
+            )
     if args.new_roads_out:
         args.new_roads_out.parent.mkdir(parents=True, exist_ok=True)
         roads[["contractId", "description"]].to_csv(args.new_roads_out, index=False)

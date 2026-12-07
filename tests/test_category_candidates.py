@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from calibrate_classifier import filter_contract_ids  # noqa: E402
-from category_candidates import completed_geocoded, new_roads  # noqa: E402
+from category_candidates import bridge_groups, completed_geocoded, new_roads  # noqa: E402
 
 
 def test_new_road_shortlist_excludes_existing_and_mixed_work():
@@ -46,3 +46,41 @@ def test_allowlist_keeps_string_ids_and_rejects_ineligible_ids(tmp_path):
     path.write_text("contractId\n")
     with pytest.raises(ValueError, match="no eligible projects"):
         filter_contract_ids(df, path)
+
+
+def test_bridge_groups_partition_exclusions_and_keep_mixed_components():
+    df = pd.DataFrame({
+        "contractId": list("abcdefghij"),
+        "description": [
+            "Construction of new bridge", "Construction of flyover",
+            "Repair and reconstruction of bridge", "Replacement of bridge",
+            "Construction of hanging bridge", "Construction of pedestrian foot bridge",
+            "Bridge lighting", "Construction of new bridge", None,
+            "Construction of interchange",
+        ],
+        "componentCategories": [
+            " Bridges ", "Roads, Bridges", "Bridges", "Bridges", "Bridges",
+            "Bridges", "Bridges", "Bridges and roads", "Bridges", "Bridges",
+        ],
+    })
+    groups = bridge_groups(df)
+    assert groups["All completed, geocoded bridge-component contracts"].index.tolist() == [
+        0, 1, 2, 3, 4, 5, 6, 8, 9,
+    ]
+    assert groups["Remaining new-bridge candidates"]["contractId"].tolist() == ["a", "b", "j"]
+    assert groups["Of those candidates: also a Roads component"]["contractId"].tolist() == ["b"]
+    # Exclusive groups account for every bridge; subset rows are not added again.
+    keys = [
+        "Repair / rehabilitation / retrofit / widening / maintenance",
+        "Replacement / reconstruction (after excluding the row above)",
+        "New-construction keyword pool (after both exclusions)",
+        "Other / unmatched descriptions",
+    ]
+    assert sum(len(groups[key]) for key in keys) == 9
+    assert groups[keys[0]]["contractId"].tolist() == ["c"]
+    assert groups[keys[1]]["contractId"].tolist() == ["d"]
+
+
+def test_bridge_groups_accepts_empty_pool():
+    df = pd.DataFrame({"description": [None], "componentCategories": ["Roads"]})
+    assert all(pool.empty for pool in bridge_groups(df).values())
