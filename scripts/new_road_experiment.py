@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import json
 import math
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -105,6 +105,17 @@ def prepare(parquet: Path, out: Path, sample: int, seed: int) -> pd.DataFrame:
 
 def reviewed(path: Path, manifest_path: Path) -> pd.DataFrame:
     df = read_csv(path)
+    required = {
+        "region",
+        "split",
+        "review_status",
+        "label",
+        "before_source",
+        "after_source",
+        "reviewer",
+    }
+    if not required.issubset(df.columns):
+        raise ValueError("Review sheet is missing required review columns")
     manifest = json.loads(manifest_path.read_text())
     expected = {p["contractId"]: p["split"] for p in manifest["projects"]}
     if len(expected) != len(manifest["projects"]) or set(df["contractId"]) != set(expected):
@@ -118,8 +129,16 @@ def reviewed(path: Path, manifest_path: Path) -> pd.DataFrame:
     approved = df.loc[df["review_status"].eq("approved")].copy()
     if approved.empty or not approved["label"].isin(LABELS).all():
         raise ValueError("Approved rows need built, not_visible or cannot_tell labels")
-    if approved[["before_source", "after_source", "reviewer"]].eq("").any().any():
+    if any(
+        approved[column].astype(str).str.strip().eq("").any()
+        for column in ["before_source", "after_source", "reviewer"]
+    ):
         raise ValueError("Approved rows need independent before/after sources and a reviewer")
+    rejected = df.loc[df["review_status"].eq("rejected")]
+    if not rejected.empty and (
+        "notes" not in rejected or rejected["notes"].astype(str).str.strip().eq("").any()
+    ):
+        raise ValueError("Rejected rows need an exclusion reason in notes")
     return approved
 
 
@@ -132,18 +151,15 @@ def run(
     frozen = json.loads(manifest.read_text())
     if digest(parquet) != frozen["parquet_sha256"]:
         raise ValueError("Parquet changed since sample preparation")
-    eligible = set(candidates(parquet)["contractId"].astype(str))
+    source = candidates(parquet)
+    eligible = set(source["contractId"])
     if not set(approved["contractId"]).issubset(eligible):
         raise ValueError("Reviewed IDs are outside the new-road shortlist")
     if out.exists() or out.with_suffix(".run.json").exists():
         raise ValueError("Refusing to overwrite an experiment run")
     out.parent.mkdir(parents=True, exist_ok=True)
-    ids_path = out.with_suffix(".ids.csv")
-    if ids_path.exists():
-        raise ValueError("Run ID file already exists")
-    approved[["contractId"]].to_csv(ids_path, index=False)
     from calibrate_classifier import init_gee
-    from road_imagery import assess
+    from road_imagery import COLLECTION, assess
 
     from ghostwatch.config import get_settings
 
@@ -153,13 +169,19 @@ def run(
         "ndvi": settings.ndvi_change_threshold,
         "bsi": settings.bsi_change_threshold,
     }
+    if any(not math.isfinite(value) or value <= 0 for value in thresholds.values()):
+        raise ValueError("Classifier thresholds must be finite and positive")
     ee = init_gee()
-    source = candidates(parquet).assign(contractId=lambda frame: frame["contractId"].astype(str))
     selected = source.set_index("contractId").loc[approved["contractId"]].reset_index()
     records = []
-    for row in selected.itertuples():
-        records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
-        print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    try:
+        for row in selected.itertuples():
+            records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
+            print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    except Exception:
+        # Keep finished results for inspection; a partial run never gets a .run.json.
+        pd.DataFrame(records).to_csv(out.with_suffix(".partial.csv"), index=False)
+        raise
     pd.DataFrame(records).to_csv(out, index=False)
     predictions = read_csv(out)
     if set(predictions["contractId"]) != set(approved["contractId"]):
@@ -176,6 +198,8 @@ def run(
         "classifier_thresholds": thresholds,
         "method": "dated-road-point-v1",
         "as_of": as_of.isoformat(),
+        "completed_at_utc": datetime.now(UTC).isoformat(),
+        "collection": COLLECTION,
         "scale_m": 20,
         "window_days": 365,
         "clear_scl_classes": [4, 5, 6],
@@ -183,6 +207,8 @@ def run(
         "code_sha256": {
             "runner": digest(Path(__file__)),
             "imagery": digest(Path(__file__).with_name("road_imagery.py")),
+            "calibration": digest(Path(__file__).with_name("calibrate_classifier.py")),
+            "candidate_selection": digest(Path(__file__).with_name("category_candidates.py")),
             "classifier": digest(
                 Path(__file__).resolve().parent.parent / "ghostwatch/core/classifier.py"
             ),
@@ -207,6 +233,7 @@ def rate(successes: int, total: int) -> dict:
 
 def evaluate(review: Path, manifest: Path, predictions: Path, run_path: Path) -> dict:
     approved = reviewed(review, manifest)
+    sample = read_csv(review)
     record = json.loads(run_path.read_text())
     for key, path in [
         ("review_sha256", review),
@@ -235,9 +262,29 @@ def evaluate(review: Path, manifest: Path, predictions: Path, run_path: Path) ->
         "run_sha256": digest(run_path),
         "review_sha256": digest(review),
         "predictions_sha256": digest(predictions),
-        "sample_count": len(read_csv(review)),
+        "sample_count": len(sample),
         "approved_count": len(approved),
-        "rejected_count": len(read_csv(review)) - len(approved),
+        "rejected_count": len(sample) - len(approved),
+        "review_counts_by_split": {
+            split: {
+                status: int((sample["split"].eq(split) & sample["review_status"].eq(status)).sum())
+                for status in ["approved", "rejected"]
+            }
+            for split in ["tuning", "evaluation"]
+        },
+        "regional_counts": (
+            sample.groupby(["region", "split", "review_status"])
+            .size()
+            .rename("count")
+            .reset_index()
+            .to_dict("records")
+        ),
+        "evaluation_label_counts": {
+            label: int(rows["label"].eq(label).sum()) for label in sorted(LABELS)
+        },
+        "evaluation_class_counts": {
+            label: int(rows["change_class"].eq(label).sum()) for label in sorted(CLASSES)
+        },
         "tuning_count": int(approved["split"].eq("tuning").sum()),
         "evaluation_count": len(rows),
         "cannot_tell": int(rows["label"].eq("cannot_tell").sum()),
