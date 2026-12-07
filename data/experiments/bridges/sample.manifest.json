@@ -4,11 +4,12 @@
   "parquet_sha256": "ccccb656c19aff648e5d3d2b46e80b9ac924c4af2b955cc5cd2e553c9747da39",
   "seed": 42,
   "sampling": "round-robin region and unverified crossing-type hint",
+  "splitting": "proportional crossing-type hint then region; minimum one per group when slots permit; independent seed:split:ID SHA-256 ordering",
   "count": 100,
   "projects": [
     {
       "contractId": "23DQ0137",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "21L00018",
@@ -16,11 +17,11 @@
     },
     {
       "contractId": "22JC0021",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "19G00106",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "21BH0201",
@@ -28,7 +29,7 @@
     },
     {
       "contractId": "21G00016",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "22AH0079",
@@ -36,15 +37,15 @@
     },
     {
       "contractId": "19DG0065",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "17LD0063",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "21D00058",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "23DD0067",
@@ -52,19 +53,19 @@
     },
     {
       "contractId": "19J00037",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "19NG0050",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "22BG0057",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "20KI0014",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "24CG0095",
@@ -80,7 +81,7 @@
     },
     {
       "contractId": "19HI0016",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "21F00084",
@@ -92,7 +93,7 @@
     },
     {
       "contractId": "21EB0052",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "16J00128",
@@ -100,35 +101,35 @@
     },
     {
       "contractId": "22CG0042",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "22HJ0053",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "18G00009",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "23OB0366",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "24CH0088",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "18AA0308",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "20L00075",
-      "split": "evaluation"
+      "split": "tuning"
     },
     {
       "contractId": "22AD0091",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "23FA0001",
@@ -140,11 +141,11 @@
     },
     {
       "contractId": "16HC0059",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "21CN0117",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "25MB0087",
@@ -172,7 +173,7 @@
     },
     {
       "contractId": "22GK0074",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "20G00140",
@@ -188,15 +189,15 @@
     },
     {
       "contractId": "23EI0044",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "20FI0001",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "19FC0118",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "24LA0095",
@@ -240,11 +241,11 @@
     },
     {
       "contractId": "24GQ0025",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "22IE0019",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "25MB0084",
@@ -256,7 +257,7 @@
     },
     {
       "contractId": "24M00221",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "23PC0044",
@@ -292,7 +293,7 @@
     },
     {
       "contractId": "22N00072",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "17NG0063",
@@ -300,7 +301,7 @@
     },
     {
       "contractId": "20PB0003",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "22IC0027",
@@ -324,11 +325,11 @@
     },
     {
       "contractId": "18OI0120",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "22C00022",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "21OD0144",
@@ -336,11 +337,11 @@
     },
     {
       "contractId": "18L00179",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "21GJ0001",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "22D00011",
@@ -356,7 +357,7 @@
     },
     {
       "contractId": "20H00038",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "21L00141",
@@ -364,7 +365,7 @@
     },
     {
       "contractId": "20D00064",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "20GJ0069",
@@ -376,7 +377,7 @@
     },
     {
       "contractId": "20O00004",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "23D00059",
@@ -400,12 +401,12 @@
     },
     {
       "contractId": "22D00091",
-      "split": "tuning"
+      "split": "evaluation"
     },
     {
       "contractId": "18H00047",
       "split": "tuning"
     }
   ],
-  "review_sheet_sha256": "d69dab39160901bee4abf63c91617cd590ef772bc77e2b0fbde1734207a9a76b"
+  "review_sheet_sha256": "0d47fb9e04bbc48d890e9f79f8c5f92fb3b071b20204753f899c0df110706f2a"
 }

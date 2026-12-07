@@ -40,6 +40,33 @@ def candidates(parquet: Path) -> pd.DataFrame:
     return df
 
 
+def split_sample(df: pd.DataFrame, held_out: int, seed: int) -> pd.Series:
+    def allocate(sizes: pd.Series, total: int) -> pd.Series:
+        quotas = pd.Series(int(total >= len(sizes)), index=sizes.index)
+        targets = sizes * total / sizes.sum()
+        while quotas.sum() < total:
+            available = quotas < sizes
+            key = (targets - quotas).loc[available].idxmax()
+            quotas.loc[key] += 1
+        return quotas
+
+    if not 0 < held_out < len(df):
+        raise ValueError("Split needs both tuning and evaluation rows")
+    order = df["contractId"].map(
+        lambda pid: hashlib.sha256(f"{seed}:split:{pid}".encode()).hexdigest()
+    )
+    split = pd.Series("tuning", index=df.index, name="split")
+    type_counts = df.groupby("crossing_type_hint", sort=True).size()
+    for hint, count in allocate(type_counts, held_out).items():
+        rows = df.loc[df["crossing_type_hint"].eq(hint)]
+        region_counts = rows.groupby("region", sort=True).size()
+        for region, quota in allocate(region_counts, count).items():
+            indices = rows.index[rows["region"].eq(region)]
+            selected = order.loc[indices].sort_values().head(quota).index
+            split.loc[selected] = "evaluation"
+    return split
+
+
 def prepare(parquet: Path, out: Path, sample: int = 100, seed: int = 42) -> pd.DataFrame:
     manifest = out.with_suffix(".manifest.json")
     geometry = out.with_suffix(".geometry.geojson")
@@ -63,7 +90,7 @@ def prepare(parquet: Path, out: Path, sample: int = 100, seed: int = 42) -> pd.D
     df["_rank"] = df.groupby(["region", "crossing_type_hint"]).cumcount()
     df = df.sort_values(["_rank", "_order"]).head(sample).sort_values("_order").copy()
     held_out = max(1, round(sample * 0.3))
-    df["split"] = ["evaluation"] * held_out + ["tuning"] * (sample - held_out)
+    df["split"] = split_sample(df, held_out, seed)
     for column in [
         "review_status",
         "label",
@@ -108,6 +135,8 @@ def prepare(parquet: Path, out: Path, sample: int = 100, seed: int = 42) -> pd.D
             "parquet_sha256": digest(parquet),
             "seed": seed,
             "sampling": "round-robin region and unverified crossing-type hint",
+            "splitting": "proportional crossing-type hint then region; minimum one per group "
+            "when slots permit; independent seed:split:ID SHA-256 ordering",
             "count": len(df),
             "projects": df[["contractId", "split"]].to_dict("records"),
             "review_sheet_sha256": digest(out),

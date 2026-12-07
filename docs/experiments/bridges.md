@@ -28,6 +28,14 @@ contracts. Selection round-robins regions and description-based crossing-type hi
 with deterministic seed/ID hashes. The sample has 12 flyover hints, 13 interchange
 hints and 75 unverified bridge hints. Hints are not verified crossing types. Actual
 crossing types and widths cannot be established from the source descriptions alone.
+After selection, evaluation slots are allocated proportionally by hint, then by
+region within each hint, reserving at least one per group when the available slots
+permit. Rows within each stratum use an independent `seed:split:ID` SHA-256 order,
+separate from the selection hashes. The committed split preserves the original 100
+IDs and holds out four flyover hints, four interchange hints and 22 unverified hints;
+tuning contains eight, nine and 53 respectively. All 17 regions have held-out rows.
+The manifest records this split policy. Held-out hint coverage does not guarantee
+coverage of actual crossing types after independent review and exclusions.
 The balanced sample does not estimate national prevalence. Preparation refuses to
 overwrite any sample, manifest or geometry template and rejects undersized pools.
 

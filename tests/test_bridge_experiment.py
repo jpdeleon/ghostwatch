@@ -1,6 +1,7 @@
 """Offline bridge experiment checks; fixtures are synthetic, never published measurements."""
 
 import copy
+import hashlib
 import json
 import sys
 from datetime import date
@@ -406,6 +407,7 @@ def test_preparation_is_deterministic_and_includes_mixed_contracts(tmp_path):
     source.to_parquet(parquet)
     first, second = tmp_path / "first.csv", tmp_path / "second.csv"
     df = exp.prepare(parquet, first, 10, 42)
+    source.sample(frac=1, random_state=7).to_parquet(parquet)
     exp.prepare(parquet, second, 10, 42)
     assert first.read_bytes() == second.read_bytes()
     assert set(df["region"]) == {"A", "B"} and df["split"].eq("evaluation").sum() == 3
@@ -415,3 +417,76 @@ def test_preparation_is_deterministic_and_includes_mixed_contracts(tmp_path):
         exp.prepare(parquet, first, 10, 42)
     with pytest.raises(ValueError, match="Not enough"):
         exp.prepare(parquet, tmp_path / "too_many.csv", 100, 42)
+
+
+def test_split_stratifies_hints_and_regions_with_independent_ordering():
+    df = pd.DataFrame(
+        {
+            "contractId": [f"{i:03d}" for i in range(100)],
+            "crossing_type_hint": ["flyover"] * 12 + ["interchange"] * 13 + ["unverified"] * 75,
+            "region": ["A", "B", "C", "D", "E"] * 20,
+        }
+    )
+    split = exp.split_sample(df, 30, 42)
+    assert split.eq("evaluation").sum() == 30
+    assert split.eq("tuning").sum() == 70
+    assert df.loc[split.eq("evaluation")].groupby("crossing_type_hint").size().to_dict() == {
+        "flyover": 4,
+        "interchange": 4,
+        "unverified": 22,
+    }
+    assert set(df.loc[split.eq("evaluation"), "region"]) == set(df["region"])
+    differs_from_selection_order = False
+    for _, rows in df.groupby(["crossing_type_hint", "region"]):
+        selected = set(rows.index[split.loc[rows.index].eq("evaluation")])
+        independent = rows["contractId"].map(
+            lambda pid: hashlib.sha256(f"42:split:{pid}".encode()).hexdigest()
+        )
+        selection = rows["contractId"].map(
+            lambda pid: hashlib.sha256(f"42:{pid}".encode()).hexdigest()
+        )
+        assert selected == set(independent.sort_values().head(len(selected)).index)
+        differs_from_selection_order |= selected != set(
+            selection.sort_values().head(len(selected)).index
+        )
+    assert differs_from_selection_order
+    shuffled = df.sample(frac=1, random_state=7)
+    pd.testing.assert_series_equal(split, exp.split_sample(shuffled, 30, 42).sort_index())
+
+
+@pytest.mark.parametrize("held_out", [1, 3, 7])
+def test_split_handles_rare_hints_and_small_budgets(held_out):
+    df = pd.DataFrame(
+        {
+            "contractId": [str(i) for i in range(8)],
+            "crossing_type_hint": ["flyover", "interchange"] + ["unverified"] * 6,
+            "region": ["A"] * 8,
+        }
+    )
+    split = exp.split_sample(df, held_out, 42)
+    evaluation = df.loc[split.eq("evaluation")]
+    assert len(evaluation) == held_out
+    if held_out >= 3:
+        assert set(evaluation["crossing_type_hint"]) == set(df["crossing_type_hint"])
+
+
+def test_committed_sample_split_and_artifacts_are_consistent():
+    sample = Path(__file__).resolve().parent.parent / "data/experiments/bridges/sample.csv"
+    df = exp.read_csv(sample)
+    manifest = json.loads(sample.with_suffix(".manifest.json").read_text())
+    template = json.loads(sample.with_suffix(".geometry.geojson").read_text())
+    assert len(df) == manifest["count"] == 100
+    assert manifest["review_sheet_sha256"] == exp.digest(sample)
+    assert manifest["projects"] == df[["contractId", "split"]].to_dict("records")
+    assert [f["properties"]["contractId"] for f in template["features"]] == list(df["contractId"])
+    assert all(f["geometry"] is None for f in template["features"])
+    assert df["review_status"].eq("pending").all()
+    assert df[["label", "crossing_type", "channel_width_m"]].eq("").all().all()
+    assert df["split"].value_counts().to_dict() == {"tuning": 70, "evaluation": 30}
+    for split in ["evaluation", "tuning"]:
+        assert set(df.loc[df["split"].eq(split), "crossing_type_hint"]) == {
+            "flyover",
+            "interchange",
+            "unverified",
+        }
+    pd.testing.assert_series_equal(df["split"], exp.split_sample(df, 30, manifest["seed"]))
