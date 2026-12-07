@@ -97,8 +97,9 @@ def main():
     args = ap.parse_args()
 
     df = pd.read_parquet(PARQUET)
-    cat = df["category"].astype(str).str.strip().str.lower()
-    sub = df[cat == args.category.lower()].copy()
+    # componentCategories, not category (often a budget label); pure contracts only
+    comp = df["componentCategories"].astype(str).str.strip().str.lower()
+    sub = df[comp == args.category.lower()].copy()
     sub = sub[sub["status"].astype(str).str.lower().str.contains("complet", na=False)]
     sub = sub[sub["latitude"].notna() & sub["longitude"].notna() & (sub["latitude"] != 0)]
     sub["infraYear"] = pd.to_numeric(sub["infraYear"], errors="coerce")

@@ -43,18 +43,15 @@ PARQUET = ROOT / "data" / "raw" / "dpwh" / "dpwh_projects.parquet"
 SHOWCASE = ROOT / "data" / "showcase" / "verifications.json"
 OUT = ROOT / "web" / "public" / "data"
 
-# Categories that drive colored tiers (footprints Sentinel-2 can resolve) vs.
-# categories shown only as faint context dots. Flood control is the flagship.
-CLASSIFIED_CATEGORIES = {"flood control and drainage"}
-CONTEXT_CATEGORIES = {"bridges"}  # mapped as grey context (narrow spans below 10m)
-
-CATEGORY_TO_TYPE = {
-    "flood control and drainage": "FLOOD_CONTROL",
-    "bridges": "BRIDGE",
-    "roads": "ROAD",
-    "buildings and facilities": "BUILDING",
-    "water provision and storage": "WATER_SUPPLY",
-}
+# Work type comes from componentCategories: DPWH's `category` is often a budget
+# label ("GAA 2025 OO-2") or a combined one, which hid thousands of real flood-control
+# and bridge contracts. Only pure flood-control contracts get colored tiers (footprints
+# Sentinel-2 can resolve); bridges (narrow spans below 10m) and mixed contracts that
+# are mostly road work are grey context. Roads-only contracts are left out.
+FLOOD = "flood control and drainage"
+BRIDGES = "bridges"
+CLASSIFIED_COMPONENTS = {FLOOD}
+CONTEXT_COMPONENTS = {BRIDGES, f"{FLOOD} + other", f"{BRIDGES} + other"}
 
 # Absence-score model (see run-notes.md). Higher score = built-up did NOT appear
 # where a completed project should have produced it. Centered so the flagship
@@ -116,6 +113,18 @@ def region_of(loc: object) -> str:
 
 def province_of(loc: object) -> str:
     return loc.get("province", "") if isinstance(loc, dict) else ""
+
+
+def work_type(components: object) -> tuple[str | None, bool]:
+    """(project_type, classified) from DPWH componentCategories ("Bridges, Roads")."""
+    parts = {p.strip().lower() for p in str(components or "").split(",") if p.strip()}
+    if parts == {FLOOD}:
+        return "FLOOD_CONTROL", True
+    if BRIDGES in parts:
+        return "BRIDGE", False
+    if FLOOD in parts:
+        return "FLOOD_CONTROL", False
+    return None, False
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -182,10 +191,9 @@ def load_showcase() -> dict[str, dict]:
 
 def build_frame(classification: dict[str, dict]) -> pd.DataFrame:
     df = pd.read_parquet(PARQUET)
-    cat = df["category"].astype(str).str.strip().str.lower()
-    keep = CLASSIFIED_CATEGORIES | CONTEXT_CATEGORIES
-    sub = df[cat.isin(keep)].copy()
-    sub["cat_norm"] = cat[cat.isin(keep)]
+    kinds = df["componentCategories"].map(work_type)
+    df = df.assign(project_type=kinds.str[0], classified=kinds.str[1])
+    sub = df[df["project_type"].notna()].copy()
 
     sub["id"] = sub["contractId"].astype(str)
     sub["title"] = sub["description"].astype(str).str.strip()
@@ -196,13 +204,12 @@ def build_frame(classification: dict[str, dict]) -> pd.DataFrame:
     sub["lat"] = pd.to_numeric(sub["latitude"], errors="coerce")
     sub["lng"] = pd.to_numeric(sub["longitude"], errors="coerce")
     sub["status"] = sub["status"].map(norm_status)
-    sub["project_type"] = sub["cat_norm"].map(CATEGORY_TO_TYPE).fillna("OTHER")
     sub["target_completion"] = sub["completionDate"].map(date_str)
     sub["infra_year"] = pd.to_numeric(sub["infraYear"], errors="coerce")
 
     tiers, scores, classes, ndbis, ndvis = [], [], [], [], []
     for r in sub.itertuples():
-        c = classification.get(str(r.id))
+        c = classification.get(str(r.id)) if r.classified else None
         cc = c["change_class"] if c else None
         nd = c["ndbi_d"] if c else None
         tier, score = tier_for(r.status, cc, nd)
@@ -249,7 +256,9 @@ def build_geojson(df: pd.DataFrame) -> dict:
                 "contractor": row.contractor,
                 "region": row.region,
                 "district": row.district,
-                "target_completion": row.target_completion,
+                "target_completion": (
+                    row.target_completion if isinstance(row.target_completion, str) else None
+                ),
             },
         })
     return envelope(
@@ -378,9 +387,10 @@ def main() -> None:
     hashes["charts.json"] = write_json(OUT / "charts.json", build_charts(df))
     manifest = {
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "source": "DPWH transparency data (HuggingFace bettergovph/dpwh-transparency-data)",
-        "classified_categories": sorted(CLASSIFIED_CATEGORIES),
-        "context_categories": sorted(CONTEXT_CATEGORIES),
+        "source": "DPWH transparency-portal contract list via bettergov "
+        "(budget-assets.bettergov.ph)",
+        "classified_components": sorted(CLASSIFIED_COMPONENTS),
+        "context_components": sorted(CONTEXT_COMPONENTS),
         "total_projects": len(df),
         "with_coordinates": int(df[["lat", "lng"]].notna().all(axis=1).sum()),
         "classified_count": len(classification),

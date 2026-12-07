@@ -74,3 +74,29 @@ def test_only_completed_can_read_not_visible():
 def test_partial_construction_is_amber_not_red():
     tier, _ = bp.tier_for("COMPLETED", "partial_construction", -0.05)
     assert tier == "PARTIAL"
+
+
+# --- work type from componentCategories (category is often a budget label) ---
+
+def test_work_type_pure_flood_is_classified():
+    assert bp.work_type("Flood Control and Drainage") == ("FLOOD_CONTROL", True)
+
+
+def test_work_type_pure_bridge_is_context():
+    assert bp.work_type("Bridges") == ("BRIDGE", False)
+
+
+def test_work_type_mixed_bridge_roads_is_context_bridge():
+    assert bp.work_type("Bridges, Roads") == ("BRIDGE", False)
+
+
+def test_work_type_mixed_flood_roads_is_context_flood():
+    assert bp.work_type("Flood Control and Drainage, Roads") == ("FLOOD_CONTROL", False)
+
+
+def test_work_type_roads_only_is_excluded():
+    assert bp.work_type("Roads") == (None, False)
+
+
+def test_work_type_missing_is_excluded():
+    assert bp.work_type(None) == (None, False)
