@@ -1,0 +1,411 @@
+{
+  "schema_version": 1,
+  "kind": "bridges",
+  "parquet_sha256": "ccccb656c19aff648e5d3d2b46e80b9ac924c4af2b955cc5cd2e553c9747da39",
+  "seed": 42,
+  "sampling": "round-robin region and unverified crossing-type hint",
+  "count": 100,
+  "projects": [
+    {
+      "contractId": "23DQ0137",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21L00018",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22JC0021",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "19G00106",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21BH0201",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21G00016",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22AH0079",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "19DG0065",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "17LD0063",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21D00058",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "23DD0067",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "19J00037",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "19NG0050",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22BG0057",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "20KI0014",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "24CG0095",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "23DD0250",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "15KC0096",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "19HI0016",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21F00084",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22HB0139",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "21EB0052",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "16J00128",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22CG0042",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22HJ0053",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "18G00009",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "23OB0366",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "24CH0088",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "18AA0308",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "20L00075",
+      "split": "evaluation"
+    },
+    {
+      "contractId": "22AD0091",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23FA0001",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23CJ0127",
+      "split": "tuning"
+    },
+    {
+      "contractId": "16HC0059",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21CN0117",
+      "split": "tuning"
+    },
+    {
+      "contractId": "25MB0087",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22KB0101",
+      "split": "tuning"
+    },
+    {
+      "contractId": "19FC0119",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22L00004",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23HN0072",
+      "split": "tuning"
+    },
+    {
+      "contractId": "19M00041",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22GK0074",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20G00140",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22ID0008",
+      "split": "tuning"
+    },
+    {
+      "contractId": "17JA0089",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23EI0044",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20FI0001",
+      "split": "tuning"
+    },
+    {
+      "contractId": "19FC0118",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24LA0095",
+      "split": "tuning"
+    },
+    {
+      "contractId": "19HA0062",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20IB0090",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18KF0082",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24FG0052",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18EB0034",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24A00039",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23OD0182",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22BG0044",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20A00228",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24GQ0025",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22IE0019",
+      "split": "tuning"
+    },
+    {
+      "contractId": "25MB0084",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18EB0035",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24M00221",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23PC0044",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21MH0107",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23CC0417",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20BK0062",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22PA0260",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18N00080",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20GK0197",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22PA0216",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22N00072",
+      "split": "tuning"
+    },
+    {
+      "contractId": "17NG0063",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20PB0003",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22IC0027",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24CI0045",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22HL0061",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21L00080",
+      "split": "tuning"
+    },
+    {
+      "contractId": "24D00101",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18OI0120",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22C00022",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21OD0144",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18L00179",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21GJ0001",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22D00011",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23CI0065",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23H00007",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20H00038",
+      "split": "tuning"
+    },
+    {
+      "contractId": "21L00141",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20D00064",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20GJ0069",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22GJ0011",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20O00004",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23D00059",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22D00090",
+      "split": "tuning"
+    },
+    {
+      "contractId": "19L00110",
+      "split": "tuning"
+    },
+    {
+      "contractId": "20H00034",
+      "split": "tuning"
+    },
+    {
+      "contractId": "23IL0051",
+      "split": "tuning"
+    },
+    {
+      "contractId": "22D00091",
+      "split": "tuning"
+    },
+    {
+      "contractId": "18H00047",
+      "split": "tuning"
+    }
+  ],
+  "review_sheet_sha256": "d69dab39160901bee4abf63c91617cd590ef772bc77e2b0fbde1734207a9a76b"
+}

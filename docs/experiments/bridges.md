@@ -1,55 +1,181 @@
-# Bridge experiment implementation plan
+# Bridge crossing experiment
 
-Status: draft follow-on to the new-road experiment in PR #3. This PR currently adds
-an implementation plan; it does not implement a bridge runner or publish results.
-The scientific scope and reproducible candidate counts remain in the
-[bridge assessment proposal](../bridge-assessment-proposal.md).
+The bridge experiment now has an executable preparation, review, imagery and held-out
+evaluation workflow. It implements the hypotheses in the
+[bridge assessment proposal](../bridge-assessment-proposal.md), not production bridge
+tiers. Independent labels, verified geometry, live Earth Engine execution and measured
+results remain pending. No bridge classifications or map assets are published.
 
-## Input and review contract
+## Prepare the frozen review sample
 
-Reuse the experiment's frozen IDs, independent imagery labels, tuning/evaluation
-split and checksum provenance, with a bridge-specific manifest kind. Export the
-existing `bridge_groups()` shortlist, including mixed Bridges/Roads records. Do not
-use the road runner's pure-Roads filter or silently drop mixed bridge contracts.
+Install the project dependencies, including Shapely for polygon validation:
 
-Add a reviewed GeoJSON FeatureCollection with one verified crossing per contract ID:
+```sh
+python -m pip install -e '.[dev,web]'
+python scripts/bridge_experiment.py prepare --sample 100 --seed 42 \
+  --out tmp/bridges/sample.csv
+```
 
-- Crossing corridor geometry and separate approach polygons.
-- Reviewer, geometry source/date and independent before/after imagery references.
-- Crossing type (`water`, `flyover` or `interchange`) and measured channel width where
-  applicable. Missing width is not zero; road crossings have no channel-width gate.
-- Construction dates, review status, label and a frozen tuning/evaluation split.
+The committed `data/experiments/bridges/sample.csv` contains 100 candidates across
+17 regions, including six mixed Bridges/Roads contracts. Its manifest freezes 70 tuning
+and 30 evaluation IDs and records the source parquet and initial review-sheet SHA-256.
+All reviews are pending; labels, measured widths and reviewed crossing types are blank.
+The adjacent `.geometry.geojson` contains null geometries and pending verification.
+These are review inputs, not measured results.
 
-Reject duplicate IDs, invalid/non-finite coordinates, missing geometry provenance,
-unknown crossing types and geometry not associated with the reviewed contract.
-Automated crossing search may suggest geometry; human verification is required for
-this first experiment. Do not infer bridge completion solely from a road approach.
+Preparation uses `bridge_groups()`'s remaining new-bridge shortlist, including mixed
+contracts. Selection round-robins regions and description-based crossing-type hints,
+with deterministic seed/ID hashes. The sample has 12 flyover hints, 13 interchange
+hints and 75 unverified bridge hints. Hints are not verified crossing types. Actual
+crossing types and widths cannot be established from the source descriptions alone.
+The balanced sample does not estimate national prevalence. Preparation refuses to
+overwrite any sample, manifest or geometry template and rejects undersized pools.
 
-## Implementation tasks
+## Review eligibility, imagery and crossing geometry
 
-- [ ] Refactor shared review/provenance/evaluation code from the road experiment
-      without changing that experiment's behavior or allowing cross-kind artifacts.
-- [ ] Freeze a region/crossing-type sample with independently labelled imagery and
-      verified crossing/approach geometries; include narrow crossings in evaluation.
-- [ ] Add geometry validation and an explicit bridge CLI, accepting mixed components.
-- [ ] Reuse dated, cloud-masked composites; add NDWI and separate corridor/approach
-      reductions. Compare mean with p85/p90/p95 on tuning examples.
-- [ ] Report deck/crossing evidence independently of approach evidence. Missing or
-      poor-quality crossing evidence must abstain even when approaches change.
-- [ ] Evaluate the proposed ~30 m water-channel gate against labels on both sides;
-      report assessability and abstention rates rather than assuming a cutoff works.
-- [ ] Evaluate water crossings and road crossings separately; do not inherit a
-      river-width rule for flyovers/interchanges.
-- [ ] Produce a checksum-linked held-out report with denominators, errors, abstentions
-      and uncertainty. Do not approve production tiers from this experimental report.
+Copy the committed CSV and geometry template into `tmp/bridges/reviewed.csv` and
+`tmp/bridges/reviewed.geometry.geojson`. Keep the committed manifest for both commands.
+Review without seeing classifier predictions:
 
-## Acceptance checks
+- Keep every CSV ID and its frozen split. Set `review_status` to `approved` only for
+  independently verified new crossings; otherwise set `rejected` and explain why in
+  `notes`. Do not delete excluded CSV rows. The runner rechecks the source shortlist.
+- Approved rows need `built`, `not_visible` or `cannot_tell` labels, dated independent
+  `before_source` and `after_source` references, and a `reviewer`. References should
+  identify the provider, imagery date and a recoverable image/location. Labels must
+  describe the crossing itself during the run's before/after windows. Unsuitable
+  independent imagery or uncertain deck visibility warrants `cannot_tell`.
+- Set the reviewed `crossing_type` to `water`, `flyover` or `interchange`. For water
+  crossings, record a positive measured `channel_width_m` and `channel_width_source`
+  describing the dated source, location and measurement method. Missing width is
+  never interpreted as zero. Leave channel width blank for flyovers/interchanges.
+- Retain narrow water crossings. The 30 m proposal is a comparison boundary, not an
+  eligibility filter. Inspect the eventual held-out group sizes; absent or small
+  groups cannot validate the width hypothesis. If more sampling is needed, define a
+  separate cohort before seeing its predictions rather than editing frozen IDs.
 
-Test offset or wrong crossings, missing geometry, no usable imagery, partial cloud
-coverage, narrow and wide crossings, mixed bridge/road contracts and road crossings.
-A built approach with an unresolved deck must not become a completed-bridge finding.
-Tampered artifacts, changed splits and missing predictions must fail evaluation.
+For each approved CSV row, replace its template's null geometry with a WGS84 GeoJSON
+`GeometryCollection` of exactly three `Polygon` geometries, in this order:
 
-Before completing the experiment, provide independent labels, a live imagery run,
-held-out results and a documented assessment of the width hypothesis. Results remain
-experimental until a separate map-integration review accepts a release artifact.
+1. Crossing corridor, covering the verified bridge/deck location.
+2. First approach polygon.
+3. Second approach polygon.
+
+Use closed longitude/latitude rings. The corridor and approaches must have separate
+interiors; do not let approach pavement dominate the crossing measurement. The proposed
+60 m corridor width is a geometry-design hypothesis, not an automatic buffer. Review
+and trace the corridor and approaches from independent imagery. The geometry checksum
+pins the actual polygons used; compare alternative geometries on tuning examples only.
+
+Fill each feature's `properties`:
+
+- `contractId` and `verified_contractId`: the same approved CSV contract ID. This is
+  an explicit human assertion that this crossing belongs to that contract.
+- `geometry_review_status`: `approved`.
+- `geometry_source`: recoverable imagery/geometry reference and tracing method.
+- `geometry_reviewer` and `geometry_date`: the reviewer and ISO review date.
+
+Remove rejected projects' features from the geometry file, while retaining their CSV
+rows. The file must contain exactly one feature for each approved contract. Duplicate
+or unrelated IDs, missing provenance, invalid/self-intersecting polygons, non-finite
+or out-of-range coordinates and overlapping component interiors fail before Earth
+Engine initialization. Both approaches must be within 60 m of the corridor. By default,
+the corridor centroid must lie within 300 m of the original source point and all
+exterior vertices within 1,200 m. Local distance checks use an equirectangular
+projection around that point. They detect obvious offsets but cannot prove association
+with the correct nearby crossing; human verification remains necessary.
+
+A longer or offset real crossing can use an explicitly reviewed `--max-offset-m` value,
+recorded in the run manifest. This parameter changes the vertex bound to four times
+the specified offset. The runner always uses the frozen parquet's coordinates and
+construction dates, rather than reviewer-edited copies of those metadata fields.
+
+## Run dated Sentinel-2 measurements
+
+Freeze geometry, reducer and thresholds using tuning examples before inspecting
+held-out predictions. Never choose parameters from the evaluation rows.
+
+```sh
+GHOSTWATCH_EE_KEY=/path/to/service-account.json \
+  python scripts/bridge_experiment.py run \
+  --review tmp/bridges/reviewed.csv \
+  --manifest data/experiments/bridges/sample.manifest.json \
+  --geometry tmp/bridges/reviewed.geometry.geojson \
+  --as-of 2026-12-07 --reducer mean --max-offset-m 300 \
+  --minimum-clear-fraction 0.25 \
+  --ndbi-threshold 0.10 --ndvi-threshold 0.15 \
+  --bsi-threshold 0.10 --ndwi-threshold 0.10 \
+  --out tmp/bridges/predictions.csv
+```
+
+`mean`, `p85`, `p90` and `p95` are supported. The runner shares the road experiment's
+365-day windows before construction and beginning the day after completion, exclusive
+end dates, collection availability and as-of checks. Invalid or immature windows
+abstain. It uses `COPERNICUS/S2_SR_HARMONIZED`, retains SCL classes 4/5/6 and reduces
+at 20 m because NDBI/BSI use B11. NDWI is `(B3 - B8) / (B3 + B8)`; this is green/NIR
+NDWI, not MNDWI. Bands are median-composited before computing the four indices.
+
+Each corridor and each approach is reduced separately. A common valid mask across
+all four indices defines clear area. Valid pixel area, summed on the index grid,
+must cover at least the configured fraction of each polygon in both windows. Missing
+imagery, non-finite indices and insufficient clear coverage produce
+`insufficient_data`; cloudy crossing evidence cannot be rescued by changing approaches.
+The coverage calculation uses Earth Engine's documented
+[pixel-area reductions](https://developers.google.com/earth-engine/apidocs/ee-image-pixelarea)
+and [region reduction scale/projection rules](https://developers.google.com/earth-engine/guides/reducers_reduce_region).
+
+The explicit experimental crossing rule is:
+
+- Water: NDBI must rise beyond its threshold and NDWI fall beyond its threshold for
+  `construction_detected`.
+- Flyover/interchange: an NDBI rise beyond its threshold is the experimental detection
+  signal; no channel-width or water-change gate applies.
+- Changes within half the NDBI threshold (and half the NDWI threshold for water)
+  produce raw `no_change`; other usable signals are `partial_construction`.
+
+These unvalidated rules are spectral signals, not proof of a completed deck. Each
+approach separately uses the existing NDBI/NDVI/BSI classifier. Approaches never change
+the crossing class. The width gate is never applied, including below 30 m.
+
+Service/authentication failures fail the run, save completed records to `.partial.csv`
+and produce no completed `.run.json`. Use a new output prefix for a clean rerun.
+Completed runs record input/output hashes, code hashes, exact geometry, collection,
+dates, reducer, scale, masking/coverage policy, association bounds and effective
+thresholds. Inputs changed during execution fail certification. No credentials are
+stored in artifacts. Each prediction records separate component classes, reasons,
+index deltas, coverage fractions and the actual date windows when available.
+
+## Evaluate only the frozen held-out rows
+
+```sh
+python scripts/bridge_experiment.py evaluate \
+  --review tmp/bridges/reviewed.csv \
+  --manifest data/experiments/bridges/sample.manifest.json \
+  --geometry tmp/bridges/reviewed.geometry.geojson \
+  --predictions tmp/bridges/predictions.csv \
+  --run tmp/bridges/predictions.run.json \
+  --out tmp/bridges/evaluation.json
+```
+
+Evaluation checks experiment kind/schema, artifact checksums, exact approved-ID
+coverage and known classes for all three components. Road/bridge artifacts cannot
+be interchanged. Shared review, checksum and descriptive-metric helpers preserve the
+road experiment's sample, imagery method and metric definitions.
+
+The report includes exclusions by region/split and only evaluates held-out rows:
+
+- Detection and raw no-change errors on independently labelled built crossings.
+- Construction predictions and raw no-change predictions on `not_visible` crossings.
+- Cannot-tell labels, class counts, inconclusive results and assessability/abstention.
+- Changing approaches with an unresolved crossing, reported separately.
+- Separate metrics for water, flyover and interchange crossings, and water widths
+  below 30 m versus at least 30 m, with no width filtering.
+- Numerators, denominators and descriptive Wilson 95% intervals. Empty groups have
+  null rates, not zero. Intervals ignore spatial correlation and sampling weights.
+
+Every report sets `publication_ready` to false. A descriptive width comparison cannot
+validate a cutoff by itself. Completion of the scientific experiment still requires
+independent reviewed labels and geometry, a live imagery run, held-out results and a
+written assessment of the width hypothesis. No measured detection rate is claimed by
+the pending sample or offline tests. A separate map-integration review must accept
+any eventual release contract before production bridge tiers can be considered.
