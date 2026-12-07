@@ -18,7 +18,7 @@ GhostWatch is an open-source tool. Point it at a government's infrastructure rec
 
 ### What the satellite actually shows
 
-At 10-meter resolution, free optical satellite picks up construction on large footprints (cleared ground, new built-up) but cannot resolve thin or small structures. As a plain built-or-not test it reads absent far too often: run as a binary check on completed flood-control projects, it returns no signal on two-thirds to four-fifths of them, because most flood-control work (concrete on an already-bare riverbank) barely moves the built-up index. So the map does not use that raw call. Every assessed project gets a continuous absence score, and only the strongest tail (completed projects where the built-up index actually held flat or fell) is shown in red as no construction visible: 480 of 21,356 assessed flood-control projects, about 2 percent, a deliberately conservative cut. The opposite tail, 549 projects showing clear new clearing and built-up, is marked construction visible; the rest is partial or inconclusive. No construction visible is a prompt to look, not a verdict: many of these sites were genuinely built but sit below what 10m can resolve, which is why every project also opens an on-demand historical before/after from the Esri World Imagery Wayback archive (2014 to today) to inspect by eye.
+At 10-meter resolution, free optical satellite picks up construction on large footprints (cleared ground, new built-up) but cannot resolve thin or small structures. As a plain built-or-not test it reads absent far too often: run as a binary check on completed flood-control projects, it returns no signal on two-thirds to four-fifths of them, because most flood-control work (concrete on an already-bare riverbank) barely moves the built-up index. So the map does not use that raw call. Every assessed flood-control project gets a continuous absence score, and only the strongest tail (completed projects where the built-up index actually held flat or fell) is shown in red as no construction visible: 480 of 21,356 assessed flood-control projects, about 2 percent, a deliberately conservative cut. The opposite tail, 549 projects showing clear new clearing and built-up, is marked construction visible; the rest is partial or inconclusive. No construction visible is a prompt to look, not a verdict: many of these sites were genuinely built but sit below what 10m can resolve, which is why every project also opens an on-demand historical before/after from the Esri World Imagery Wayback archive (2014 to today) to inspect by eye.
 
 ### Screenshots
 
@@ -167,6 +167,13 @@ review samples; independent labels, live imagery runs and measured results remai
 pending. These workflows do not publish classifications or map tiers; bridges remain
 context on the live map. See [category expansion](docs/category-expansion.md) for scope.
 
+The [reviewed release workflow](docs/experiments/map-integration.md) links accepted
+experiment evidence to explicit release decisions, coordinated bake previews and
+rollback. Without a release, the bake uses the existing flood-control mapping and bridge
+context. Real approved road/bridge releases remain pending; the presence of the
+integration code enables no tiers. Release bakes require the current flood CSV and
+complete active releases to preserve existing assessments.
+
 ---
 
 ## Real-World Examples
@@ -260,7 +267,7 @@ GhostWatch ships a Next.js 14 frontend with five views, all dark-themed.
 | Page | Path | Description |
 |------|------|-------------|
 | **Hero** | `/` | Landing page with animated project counters, satellite background, and call to action |
-| **Map** | `/map` | Interactive map of 214,747 geolocated projects with satellite overlay and status and tier filters |
+| **Map** | `/map` | Interactive map with category and tier filters, context counts and historical imagery; New roads appears only when released road records exist |
 | **Verify** | `/verify` | Before/after Sentinel-2 slider, spectral index bars, classification and confidence scoring |
 | **Dashboard** | `/dashboard` | Regional breakdown: no-construction-visible counts, total budget, and not-visible rate by region and project type |
 | **Methodology** | `/methodology` | Spectral index formulas, classification thresholds, and confidence scoring |
@@ -628,6 +635,7 @@ npm install
 npm run dev       # Development server — port 3000
 npm run build     # Production build
 npm run lint      # ESLint
+npm test          # Map category/tier selection checks
 
 # Full stack (Docker)
 docker-compose up --build
@@ -639,6 +647,7 @@ docker-compose up --build
 pytest                              # All tests
 pytest tests/test_classifier.py -v  # Change classification logic
 pytest tests/test_indices.py -v     # Spectral index computation
+pytest tests/test_assessment_release.py -v  # Release validation, bake, promotion and rollback
 pytest --cov=ghostwatch tests/      # With coverage
 ```
 

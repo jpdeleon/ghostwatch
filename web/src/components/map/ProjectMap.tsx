@@ -20,6 +20,7 @@ import BeforeAfterSlider from "@/components/satellite/BeforeAfterSlider";
 import WaybackComparison, { type WaybackRelease } from "@/components/satellite/WaybackComparison";
 import type { Project, VerificationStatus, VerificationResult } from "@/types/project";
 import { withBase } from "@/lib/api";
+import { categoryFilters, mapSelection } from "@/lib/map-selection";
 
 type MapStyle = "streets" | "satellite" | "light";
 
@@ -31,12 +32,7 @@ const TIER_FILTERS: { label: string; value: VerificationStatus | "ALL" }[] = [
   { label: "Construction visible", value: "VERIFIED" },
   { label: "Partial signal", value: "PARTIAL" },
   { label: "Inconclusive", value: "INCONCLUSIVE" },
-];
-
-const CATEGORY_FILTERS: { label: string; value: string }[] = [
-  { label: "All", value: "ALL" },
-  { label: "Flood control", value: "FLOOD_CONTROL" },
-  { label: "Bridges", value: "BRIDGE" },
+  { label: "Not assessed", value: "UNVERIFIED" },
 ];
 
 // Always-on highlight tiers vs. viewport-culled context. The colored verdicts
@@ -167,16 +163,10 @@ export default function ProjectMap() {
     return m;
   }, [cases]);
 
-  const byCategory = useMemo(
-    () => (category === "ALL" ? projects : projects.filter((p) => p.project_type === category)),
-    [projects, category],
+  const categories = useMemo(() => categoryFilters(projects), [projects]);
+  const { byCategory, counts, notAssessed, filtered, assessedCount } = useMemo(
+    () => mapSelection(projects, category, tier), [projects, category, tier],
   );
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { ALL: byCategory.length };
-    for (const p of byCategory) c[p.verification_status] = (c[p.verification_status] ?? 0) + 1;
-    return c;
-  }, [byCategory]);
 
   const flaggedValue = useMemo(
     () =>
@@ -184,11 +174,6 @@ export default function ProjectMap() {
         .filter((p) => p.verification_status === "NOT_VISIBLE")
         .reduce((s, p) => s + (p.contract_amount ?? 0), 0),
     [byCategory],
-  );
-
-  const filtered = useMemo(
-    () => (tier === "ALL" ? byCategory : byCategory.filter((p) => p.verification_status === tier)),
-    [byCategory, tier],
   );
 
   // Always render highlight tiers; cull the faint context to the viewport.
@@ -331,19 +316,35 @@ export default function ProjectMap() {
         style={{ backgroundColor: "var(--glass-bg)", border: "1px solid var(--color-border)" }}
       >
         <p className="instrument-label">Construction from space · Philippines</p>
-        <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
-          {formatNumber(counts.NOT_VISIBLE ?? 0)}
-          <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-ghost)" }}>
-            with no construction visible
-          </span>
-        </p>
-        <p className="mt-0.5 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
-          {formatPeso(flaggedValue)} across {formatNumber(byCategory.length)} mapped projects
-        </p>
+        {!loading && byCategory.length === 0 ? (
+          <p className="mt-2 text-sm" style={{ color: "var(--color-text-muted)" }}>No mapped projects</p>
+        ) : notAssessed ? (
+          <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
+            {formatNumber(byCategory.length)}
+            <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-text-muted)" }}>
+              mapped as context
+            </span>
+          </p>
+        ) : (
+          <>
+            <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
+              {formatNumber(counts.NOT_VISIBLE ?? 0)}
+              <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-ghost)" }}>
+                with no construction visible
+              </span>
+            </p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+              {formatPeso(flaggedValue)} across {formatNumber(byCategory.length)} mapped projects
+            </p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+              {formatNumber(assessedCount)} assessed · {formatNumber(counts.UNVERIFIED ?? 0)} context
+            </p>
+          </>
+        )}
 
         {/* Category toggle */}
         <div className="mt-3 flex gap-1">
-          {CATEGORY_FILTERS.map((c) => (
+          {categories.map((c) => (
             <button
               key={c.value}
               onClick={() => setCategory(c.value)}
@@ -360,47 +361,59 @@ export default function ProjectMap() {
           ))}
         </div>
 
-        {/* Tier chips with counts */}
-        <div className="mt-2 flex flex-col gap-1">
-          {TIER_FILTERS.map((opt) => {
-            const active = tier === opt.value;
-            const swatch =
-              opt.value === "ALL" ? "var(--color-accent)" : VERIFICATION_COLORS[opt.value] ?? "#768d87";
-            return (
-              <button
-                key={opt.value}
-                onClick={() => setTier(opt.value)}
-                aria-pressed={active}
-                className="flex min-h-[34px] items-center justify-between gap-3 rounded px-2.5 py-1.5 text-left transition-colors"
-                style={{
-                  backgroundColor: active ? "var(--color-surface-elevated)" : "transparent",
-                  border: active ? "1px solid var(--color-border-strong)" : "1px solid transparent",
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: swatch }} />
-                  <span
-                    className="text-[11px]"
-                    style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-muted)" }}
-                  >
-                    {opt.label}
+        {/* Tier chips with counts, or why there are none */}
+        {!loading && byCategory.length === 0 ? (
+          <p className="mt-3 max-w-[210px] text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+            No project locations are available in this category.
+          </p>
+        ) : notAssessed ? (
+          <p className="mt-3 max-w-[210px] text-[11px] leading-snug" style={{ color: "var(--color-text-muted)" }}>
+            {category === "BRIDGE"
+              ? "No satellite classification is available for these bridges. They are mapped as context; open any bridge for Wayback before/after imagery."
+              : "No satellite classification is available for these projects. They are mapped as context."}
+          </p>
+        ) : (
+          <div className="mt-2 flex flex-col gap-1">
+            {TIER_FILTERS.map((opt) => {
+              const active = tier === opt.value;
+              const swatch =
+                opt.value === "ALL" ? "var(--color-accent)" : VERIFICATION_COLORS[opt.value] ?? "#768d87";
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => setTier(opt.value)}
+                  aria-pressed={active}
+                  className="flex min-h-[34px] items-center justify-between gap-3 rounded px-2.5 py-1.5 text-left transition-colors"
+                  style={{
+                    backgroundColor: active ? "var(--color-surface-elevated)" : "transparent",
+                    border: active ? "1px solid var(--color-border-strong)" : "1px solid transparent",
+                  }}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: swatch }} />
+                    <span
+                      className="text-[11px]"
+                      style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-muted)" }}
+                    >
+                      {opt.label}
+                    </span>
                   </span>
-                </span>
-                <span className="stat-value text-[10px]" style={{ color: "var(--color-text-muted)" }}>
-                  {formatNumber(counts[opt.value] ?? 0)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span className="stat-value text-[10px]" style={{ color: "var(--color-text-muted)" }}>
+                    {formatNumber(counts[opt.value] ?? 0)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <p
           className="mt-3 max-w-[210px] border-t pt-2 text-[10px] leading-snug"
           style={{ color: "var(--color-text-muted)", borderColor: "var(--color-border)" }}
         >
-          Red marks completed projects where 10m satellite shows no visible construction. A prompt
-          to look, not proof: many were genuinely built but sit below clean optical detection.
-          Figures from the public DPWH record.
+          {notAssessed
+            ? "Context markers show project locations without a satellite assessment. Figures from the public DPWH record."
+            : "Colors describe imagery signals, not proof a project is missing. Road and bridge observations require a reviewed release. Figures from the public DPWH record."}
         </p>
       </div>
 
@@ -510,7 +523,7 @@ function SatelliteModal({
           <X size={16} />
         </button>
 
-        {caseData ? (
+        {caseData && !project.assessment ? (
           <BeforeAfterSlider
             beforeUrl={caseData.satellite_url_before}
             afterUrl={caseData.satellite_url_after}
@@ -566,7 +579,9 @@ function PopupCard({ project, caseData }: { project: Project; caseData?: Verific
             <Crosshair size={12} /> No construction visible
           </span>
           <p className="mt-1">
-            Reported complete, but 10m Sentinel-2 shows no new built-up here
+            {project.assessment
+              ? "Reported complete, but the reviewed imagery does not resolve new construction here"
+              : "Reported complete, but 10m Sentinel-2 shows no new built-up here"}
             {typeof project.ndbi_d === "number" ? ` (built-up index change ${project.ndbi_d >= 0 ? "+" : ""}${project.ndbi_d.toFixed(3)})` : ""}.
             That is a prompt to look closer, not proof the project is missing: narrow or small
             structures can be genuinely built yet sit below optical resolution.
@@ -582,17 +597,32 @@ function PopupCard({ project, caseData }: { project: Project; caseData?: Verific
           <Row icon={<Calendar size={12} />} label="Completion" value={project.target_completion} />
         )}
       </div>
+      {project.assessment && (
+        <div className="mt-3 space-y-1 border-t pt-2 text-[11px] break-words"
+          style={{ borderColor: "var(--color-border)", color: "var(--color-text-secondary)" }}>
+          <p className="font-semibold">Reviewed {project.assessment.category === "bridges" ? "crossing" : "new-road"} assessment</p>
+          <p>Reviewed {project.assessment.reviewed_at} · imagery through {project.assessment.as_of}</p>
+          <p>Before: <EvidenceSource value={project.assessment.before_source} /></p>
+          <p>After: <EvidenceSource value={project.assessment.after_source} /></p>
+        </div>
+      )}
       {caseData && (
         <a
-          href={`/verify?id=${project.id}`}
+          href={withBase(`/verify/?id=${encodeURIComponent(project.id)}`)}
           className="mt-3 block font-mono text-[11px] font-semibold uppercase tracking-wider"
           style={{ color: "var(--color-accent)" }}
         >
-          Open full satellite check →
+          {project.assessment ? "Open saved imagery case →" : "Open full satellite check →"}
         </a>
       )}
     </div>
   );
+}
+
+function EvidenceSource({ value }: { value: string }) {
+  return /^https?:\/\/\S+$/i.test(value)
+    ? <a href={value} target="_blank" rel="noopener noreferrer" className="underline">{value}</a>
+    : <span>{value}</span>;
 }
 
 function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {

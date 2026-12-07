@@ -21,6 +21,21 @@ export default function MethodologyPage() {
           open-source tool: the same pipeline runs on any country&apos;s infrastructure data.
         </p>
 
+        <div className="mb-8 rounded p-4 text-sm leading-relaxed"
+          style={{ backgroundColor: "var(--color-surface)", color: "var(--color-text-secondary)" }}>
+          <p>
+            The default flood-control method is described below. New-road and bridge
+            observations require separate reviewed evidence, held-out evaluation and
+            an approved release; they do not use the flood-control cutoffs.
+          </p>
+          <p className="mt-2">
+            Those assessments use project-dated imagery and 20 m measurements. Bridge
+            crossing evidence is measured separately from approaches; changing approaches
+            alone cannot establish a visible crossing. Without usable released evidence,
+            locations stay context. Open an assessed marker for its dated source references.
+          </p>
+        </div>
+
         {/* Section index — deep-link anchors for confusion-driven visitors */}
         <nav className="mb-10 flex flex-wrap gap-x-4 gap-y-1.5" aria-label="On this page">
           {[
@@ -47,7 +62,7 @@ export default function MethodologyPage() {
             The Core Insight
           </h2>
           <p className="mb-4 text-sm leading-relaxed" style={{ color: "var(--color-text-secondary)" }}>
-            When humans build things, the Earth's surface changes in predictable ways:
+            When humans build things, the Earth&apos;s surface changes in predictable ways:
           </p>
           <div className="space-y-3">
             {[
@@ -210,7 +225,7 @@ export default function MethodologyPage() {
             calibration against real Sentinel-2 imagery reads roughly two-thirds to four-fifths of
             them as absent, because most flood-control structures (concrete on already-bare
             riverbanks) produce a weak spectral signal, not because the work is missing. So we do not
-            use that raw call. Instead every assessed project gets a continuous{" "}
+            use that raw call. Instead each assessed flood-control project gets a continuous{" "}
             <strong>absence score</strong> from how flat or falling its built-up index is, and only
             the strongest tail (completed projects where the built-up index actually held flat or
             dropped) is shown in red as <strong>no construction visible</strong>. That cut is

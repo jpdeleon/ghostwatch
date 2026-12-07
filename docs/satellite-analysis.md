@@ -8,7 +8,10 @@ approach polygons, adds green/NIR NDWI, and shares dated 365-day windows with th
 [new-road experiment](experiments/new-roads.md). Both experiments use explicit SCL
 pixel masking and 20 m reductions, with no SAR fallback. Their guides define the
 experimental rules and held-out evaluation; no measured bridge results or production
-bridge tiers are available yet.
+bridge tiers are available yet. The separate
+[reviewed release workflow](experiments/map-integration.md) validates experiment evidence and explicit human decisions before a coordinated map
+preview can be promoted. Released road/bridge observations do not use the flood-control
+absence score or cutoffs.
 
 ---
 

@@ -7,10 +7,12 @@ visible", "no construction visible", "partial", or "inconclusive".
 
 Calibration finding (tmp/ghostmap-overhaul-*/run-notes.md): the library's binary
 detector over-flags (67-83% on flood control, because most flood-control work is
-spectrally weak). So markers come from a continuous absence_score (how flat/negative
-the built-up change is), not the raw flag. Only the strongest tail is shown in red.
+spectrally weak). So flood-control markers come from a continuous absence_score (how
+flat/negative the built-up change is), not the raw flag. Only the strongest tail is
+shown in red. Reviewed road/bridge releases supply explicit tiers with null scores;
+they never inherit the flood-control cutoffs.
 
-Tiers (descriptive observations, not accusations):
+Default flood-control tiers (descriptive observations, not accusations):
     VERIFIED       construction_detected     construction visible (green)
     NOT_VISIBLE    completed + flat/neg NDBI  no construction visible (red)
     PARTIAL        partial_construction       partial signal (amber)
@@ -21,8 +23,13 @@ Absence of a visible signal has many innocent causes (small or narrow structures
 projects finished outside the imagery window, cloud cover), so a red marker is a
 prompt to look, never proof a project is missing.
 
-No mock data. Tiers come from real Sentinel-2 deltas computed by
-scripts/calibrate_classifier.py (-> classification CSV).
+No mock data. Default flood-control tiers come from real Sentinel-2 deltas computed
+by scripts/calibrate_classifier.py (-> classification CSV). Without --release,
+bridges and mixed contracts remain context and Roads-only contracts are excluded.
+Repeat --release for complete active reviewed road/bridge bundles, using the current
+flood CSV. Release bakes require a new --out preview directory; --preview-against
+selects the baseline (default web/public/data). --parquet overrides the source.
+See docs/experiments/map-integration.md for validation, promotion and rollback.
 
 Usage:
     python3 scripts/bake_projects.py --classification tmp/.../flood_control_full.csv
@@ -37,6 +44,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+from assessment_release import ValidatedRelease, load_releases
 
 ROOT = Path(__file__).resolve().parent.parent
 PARQUET = ROOT / "data" / "raw" / "dpwh" / "dpwh_projects.parquet"
@@ -46,8 +54,8 @@ OUT = ROOT / "web" / "public" / "data"
 # Work type comes from componentCategories: DPWH's `category` is often a budget
 # label ("GAA 2025 OO-2") or a combined one, which hid thousands of real flood-control
 # and bridge contracts. Only pure flood-control contracts get colored tiers (footprints
-# Sentinel-2 can resolve); bridges (narrow spans below 10m) and mixed contracts that
-# are mostly road work are grey context. Roads-only contracts are left out.
+# Sentinel-2 can resolve); bridges and mixed contracts stay context unless a
+# separately reviewed release supplies tiers. Roads need an explicit release.
 FLOOD = "flood control and drainage"
 BRIDGES = "bridges"
 CLASSIFIED_COMPONENTS = {FLOOD}
@@ -56,9 +64,9 @@ CONTEXT_COMPONENTS = {BRIDGES, f"{FLOOD} + other", f"{BRIDGES} + other"}
 # Absence-score model (see run-notes.md). Higher score = built-up did NOT appear
 # where a completed project should have produced it. Centered so the flagship
 # flood-control NDBI-delta distribution puts the most-negative tail near score 1.
-ABSENCE_CENTER = 0.06   # NDBI delta at which score crosses zero
-ABSENCE_SPAN = 0.16     # delta range mapped to [0,1]
-ABSENCE_CUT = 0.62      # score >= cut AND no_change => red "no construction visible"
+ABSENCE_CENTER = 0.06  # NDBI delta at which score crosses zero
+ABSENCE_SPAN = 0.16  # delta range mapped to [0,1]
+ABSENCE_CUT = 0.62  # score >= cut AND no_change => red "no construction visible"
 
 DISCLAIMER = (
     "Markers describe what automated change-detection on free 10m Sentinel-2 imagery "
@@ -78,20 +86,32 @@ _STATUS_MAP = {
     "not_yet_started": "NOT_YET_STARTED",
 }
 _STATUS_COLORS = {
-    "COMPLETED": "#3fb950", "ONGOING": "#2dd4bf", "FOR_PROCUREMENT": "#8b94f0",
-    "TERMINATED": "#f0533f", "NOT_YET_STARTED": "#768d87",
+    "COMPLETED": "#3fb950",
+    "ONGOING": "#2dd4bf",
+    "FOR_PROCUREMENT": "#8b94f0",
+    "TERMINATED": "#f0533f",
+    "NOT_YET_STARTED": "#768d87",
 }
 _STATUS_LABELS = {
-    "COMPLETED": "Completed", "ONGOING": "On-going", "FOR_PROCUREMENT": "For procurement",
-    "TERMINATED": "Terminated", "NOT_YET_STARTED": "Not yet started",
+    "COMPLETED": "Completed",
+    "ONGOING": "On-going",
+    "FOR_PROCUREMENT": "For procurement",
+    "TERMINATED": "Terminated",
+    "NOT_YET_STARTED": "Not yet started",
 }
 _TIER_LABELS = {
-    "VERIFIED": "Construction visible", "NOT_VISIBLE": "No construction visible",
-    "PARTIAL": "Partial signal", "INCONCLUSIVE": "Inconclusive", "UNVERIFIED": "Not assessed",
+    "VERIFIED": "Construction visible",
+    "NOT_VISIBLE": "No construction visible",
+    "PARTIAL": "Partial signal",
+    "INCONCLUSIVE": "Inconclusive",
+    "UNVERIFIED": "Not assessed",
 }
 _TIER_COLORS = {
-    "VERIFIED": "#3fb950", "NOT_VISIBLE": "#f0533f", "PARTIAL": "#e3b341",
-    "INCONCLUSIVE": "#7aa6c9", "UNVERIFIED": "#5a6663",
+    "VERIFIED": "#3fb950",
+    "NOT_VISIBLE": "#f0533f",
+    "PARTIAL": "#e3b341",
+    "INCONCLUSIVE": "#7aa6c9",
+    "UNVERIFIED": "#5a6663",
 }
 
 
@@ -145,7 +165,9 @@ def absence_score(ndbi_d: float | None) -> float:
     return round(clamp((ABSENCE_CENTER - ndbi_d) / ABSENCE_SPAN), 3)
 
 
-def tier_for(status: str, change_class: str | None, ndbi_d: float | None) -> tuple[str, float | None]:
+def tier_for(
+    status: str, change_class: str | None, ndbi_d: float | None
+) -> tuple[str, float | None]:
     """Map a project to a marker tier + absence_score.
 
     Only completed, assessable projects can read as "no construction visible".
@@ -189,10 +211,24 @@ def load_showcase() -> dict[str, dict]:
     return {str(r["project_id"]): r for r in json.loads(SHOWCASE.read_text())}
 
 
-def build_frame(classification: dict[str, dict]) -> pd.DataFrame:
-    df = pd.read_parquet(PARQUET)
+def build_frame(
+    classification: dict[str, dict],
+    releases: list[ValidatedRelease] | None = None,
+    parquet: Path | None = None,
+) -> pd.DataFrame:
+    df = pd.read_parquet(parquet or PARQUET)
     kinds = df["componentCategories"].map(work_type)
     df = df.assign(project_type=kinds.str[0], classified=kinds.str[1])
+    observations = {
+        pid: row for release in releases or [] for pid, row in release.observations.items()
+    }
+    road_ids = {
+        pid
+        for release in releases or []
+        if release.category == "new_roads"
+        for pid in release.observations
+    }
+    df.loc[df["contractId"].astype(str).isin(road_ids), "project_type"] = "ROAD"
     sub = df[df["project_type"].notna()].copy()
 
     sub["id"] = sub["contractId"].astype(str)
@@ -209,6 +245,14 @@ def build_frame(classification: dict[str, dict]) -> pd.DataFrame:
 
     tiers, scores, classes, ndbis, ndvis = [], [], [], [], []
     for r in sub.itertuples():
+        released = observations.get(str(r.id))
+        if released:
+            tiers.append(released["tier"])
+            scores.append(None)
+            classes.append(released["change_class"])
+            ndbis.append(released["ndbi_d"])
+            ndvis.append(released["ndvi_d"])
+            continue
         c = classification.get(str(r.id)) if r.classified else None
         cc = c["change_class"] if c else None
         nd = c["ndbi_d"] if c else None
@@ -223,6 +267,10 @@ def build_frame(classification: dict[str, dict]) -> pd.DataFrame:
     sub["change_class"] = classes
     sub["ndbi_d"] = ndbis
     sub["ndvi_d"] = ndvis
+    if releases:
+        sub["assessment"] = sub["id"].map(
+            lambda pid: observations[pid]["assessment"] if pid in observations else None
+        )
     return sub
 
 
@@ -239,28 +287,38 @@ def build_geojson(df: pd.DataFrame) -> dict:
     features = []
     for row in geo.itertuples():
         amt = row.contract_amount
-        features.append({
-            "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [round(float(row.lng), 5), round(float(row.lat), 5)]},
-            "properties": {
-                "id": row.id,
-                "title": row.title,
-                "status": row.status,
-                "project_type": row.project_type,
-                "verification_status": row.verification_status,
-                "absence_score": num_or_none(row.absence_score),
-                "change_class": row.change_class if isinstance(row.change_class, str) else None,
-                "ndbi_d": num_or_none(row.ndbi_d),
-                "ndvi_d": num_or_none(row.ndvi_d),
-                "contract_amount": float(amt) if pd.notna(amt) else None,
-                "contractor": row.contractor,
-                "region": row.region,
-                "district": row.district,
-                "target_completion": (
-                    row.target_completion if isinstance(row.target_completion, str) else None
-                ),
-            },
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [round(float(row.lng), 5), round(float(row.lat), 5)],
+                },
+                "properties": {
+                    "id": row.id,
+                    "title": row.title,
+                    "status": row.status,
+                    "project_type": row.project_type,
+                    "verification_status": row.verification_status,
+                    "absence_score": num_or_none(row.absence_score),
+                    "change_class": row.change_class if isinstance(row.change_class, str) else None,
+                    "ndbi_d": num_or_none(row.ndbi_d),
+                    "ndvi_d": num_or_none(row.ndvi_d),
+                    "contract_amount": float(amt) if pd.notna(amt) else None,
+                    "contractor": row.contractor,
+                    "region": row.region,
+                    "district": row.district,
+                    "target_completion": (
+                        row.target_completion if isinstance(row.target_completion, str) else None
+                    ),
+                    **(
+                        {"assessment": row.assessment}
+                        if isinstance(getattr(row, "assessment", None), dict)
+                        else {}
+                    ),
+                },
+            }
+        )
     return envelope(
         {"type": "FeatureCollection", "features": features},
         meta={"query_time_ms": 0, "feature_count": len(features), "total_matching": len(features)},
@@ -269,7 +327,9 @@ def build_geojson(df: pd.DataFrame) -> dict:
 
 
 def build_overview(df: pd.DataFrame, classification: dict) -> dict:
-    classified = df[df["verification_status"].isin(["VERIFIED", "NOT_VISIBLE", "PARTIAL", "INCONCLUSIVE"])]
+    classified = df[
+        df["verification_status"].isin(["VERIFIED", "NOT_VISIBLE", "PARTIAL", "INCONCLUSIVE"])
+    ]
     not_visible = df[df["verification_status"] == "NOT_VISIBLE"]
     verified = df[df["verification_status"] == "VERIFIED"]
     total = len(df)
@@ -283,7 +343,9 @@ def build_overview(df: pd.DataFrame, classification: dict) -> dict:
         "completed_projects": completed,
         "completion_rate": round(completed / total * 100, 1) if total else 0.0,
         "not_visible_count": int(len(not_visible)),
-        "not_visible_rate": round(len(not_visible) / len(classified) * 100, 1) if len(classified) else 0.0,
+        "not_visible_rate": round(len(not_visible) / len(classified) * 100, 1)
+        if len(classified)
+        else 0.0,
         "not_visible_value": not_visible_value,
         "verified_count": int(len(verified)),
         "assessed_count": int(len(classified)),
@@ -302,7 +364,7 @@ def build_overview(df: pd.DataFrame, classification: dict) -> dict:
             "not_visible": int(len(not_visible)),
             "partial": int((df["verification_status"] == "PARTIAL").sum()),
             "inconclusive": int((df["verification_status"] == "INCONCLUSIVE").sum()),
-            "data_available": bool(classification),
+            "data_available": bool(classification) or ("assessment" in df and len(classified) > 0),
         },
     }
     return envelope(stats)
@@ -313,14 +375,23 @@ def build_charts(df: pd.DataFrame) -> dict:
     sc = df["status"].value_counts()
     for st in ["COMPLETED", "ONGOING", "FOR_PROCUREMENT", "TERMINATED", "NOT_YET_STARTED"]:
         if st in sc.index:
-            status_dist.append({"name": _STATUS_LABELS[st], "status": st, "value": int(sc[st]), "color": _STATUS_COLORS[st]})
+            status_dist.append(
+                {
+                    "name": _STATUS_LABELS[st],
+                    "status": st,
+                    "value": int(sc[st]),
+                    "color": _STATUS_COLORS[st],
+                }
+            )
 
     # Count + value of "no construction visible" by region.
     nv = df[df["verification_status"] == "NOT_VISIBLE"]
     rg = (
-        nv[nv["region"] != ""].groupby("region")
+        nv[nv["region"] != ""]
+        .groupby("region")
         .agg(count=("id", "count"), value=("contract_amount", "sum"))
-        .reset_index().sort_values("count", ascending=False)
+        .reset_index()
+        .sort_values("count", ascending=False)
     )
     not_visible_by_region = [
         {"region": r["region"], "count": int(r["count"]), "value": float(r["value"] or 0)}
@@ -332,7 +403,9 @@ def build_charts(df: pd.DataFrame) -> dict:
     for t in ["VERIFIED", "PARTIAL", "INCONCLUSIVE", "NOT_VISIBLE"]:
         n = int((df["verification_status"] == t).sum())
         if n:
-            tier_dist.append({"name": _TIER_LABELS[t], "tier": t, "value": n, "color": _TIER_COLORS[t]})
+            tier_dist.append(
+                {"name": _TIER_LABELS[t], "tier": t, "value": n, "color": _TIER_COLORS[t]}
+            )
 
     # Value with no visible construction, by funding year.
     yr = df.dropna(subset=["infra_year"]).copy()
@@ -341,20 +414,24 @@ def build_charts(df: pd.DataFrame) -> dict:
     for year in sorted(yr["infra_year"].unique()):
         s = yr[yr["infra_year"] == year]
         nv_s = s[s["verification_status"] == "NOT_VISIBLE"]
-        yearly.append({
-            "year": str(year),
-            "value": round(float(s["contract_amount"].fillna(0).sum()) / 1e9, 3),
-            "not_visible": round(float(nv_s["contract_amount"].fillna(0).sum()) / 1e9, 3),
-            "count": int(len(s)),
-            "not_visible_count": int(len(nv_s)),
-        })
+        yearly.append(
+            {
+                "year": str(year),
+                "value": round(float(s["contract_amount"].fillna(0).sum()) / 1e9, 3),
+                "not_visible": round(float(nv_s["contract_amount"].fillna(0).sum()) / 1e9, 3),
+                "count": int(len(s)),
+                "not_visible_count": int(len(nv_s)),
+            }
+        )
 
-    return envelope({
-        "status_dist": status_dist,
-        "not_visible_by_region": not_visible_by_region,
-        "tier_dist": tier_dist,
-        "yearly": yearly,
-    })
+    return envelope(
+        {
+            "status_dist": status_dist,
+            "not_visible_by_region": not_visible_by_region,
+            "tier_dist": tier_dist,
+            "yearly": yearly,
+        }
+    )
 
 
 def write_json(path: Path, obj: dict) -> str:
@@ -367,24 +444,64 @@ def write_json(path: Path, obj: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--classification", default="", help="CSV from calibrate_classifier.py")
+    ap.add_argument("--parquet", type=Path, default=PARQUET)
+    ap.add_argument(
+        "--release",
+        action="append",
+        type=Path,
+        default=[],
+        help="Reviewed release bundle JSON; repeat for roads and bridges",
+    )
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--preview-against", type=Path, default=OUT)
     args = ap.parse_args()
-    if not PARQUET.exists():
-        raise SystemExit(f"Parquet not found: {PARQUET}")
+    if not args.parquet.exists():
+        raise SystemExit(f"Parquet not found: {args.parquet}")
+    if args.release and (args.out.resolve() == OUT.resolve() or args.out.exists()):
+        raise ValueError("Release bakes require a new preview directory via --out")
 
     classification = load_classification(Path(args.classification) if args.classification else None)
-    df = build_frame(classification)
+    releases = load_releases(args.release, args.parquet)
+    df = build_frame(classification, releases, args.parquet)
+    if releases:
+        from assessment_preview import mapped
+
+        if df["id"].duplicated().any():
+            raise ValueError("Release bakes require unique source project IDs")
+        current = df.set_index("id")
+        replaced = {pid for release in releases for pid in release.observations}
+        for pid, project in mapped(args.preview_against).items():
+            if (
+                pid not in replaced
+                and project["verification_status"] != "UNVERIFIED"
+                and (
+                    pid not in current.index
+                    or current.loc[pid, "verification_status"] != project["verification_status"]
+                )
+            ):
+                raise ValueError(
+                    "Existing assessments would be lost or changed; supply the current flood "
+                    "classification CSV and complete active road/bridge releases"
+                )
 
     tc = df["verification_status"].value_counts().to_dict()
     print(f"Projects: {len(df)}  classified rows: {len(classification)}")
     print("Tier counts:", {k: int(v) for k, v in tc.items()})
     nv = df[df["verification_status"] == "NOT_VISIBLE"]
-    print(f"No construction visible: {len(nv)}  value: ₱{nv['contract_amount'].fillna(0).sum()/1e9:.1f}B")
+    print(
+        f"No construction visible: {len(nv)}  "
+        f"value: ₱{nv['contract_amount'].fillna(0).sum() / 1e9:.1f}B"
+    )
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    output = args.out
+    output.mkdir(parents=True, exist_ok=True)
     hashes = {}
-    hashes["projects.json"] = write_json(OUT / "projects.json", build_geojson(df))
-    hashes["overview.json"] = write_json(OUT / "overview.json", build_overview(df, classification))
-    hashes["charts.json"] = write_json(OUT / "charts.json", build_charts(df))
+    projects, overview = build_geojson(df), build_overview(df, classification)
+    if releases:
+        overview["data"]["with_coordinates"] = projects["meta"]["feature_count"]
+    hashes["projects.json"] = write_json(output / "projects.json", projects)
+    hashes["overview.json"] = write_json(output / "overview.json", overview)
+    hashes["charts.json"] = write_json(output / "charts.json", build_charts(df))
     manifest = {
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": "DPWH transparency-portal contract list via bettergov "
@@ -398,10 +515,21 @@ def main() -> None:
         "absence_cut": ABSENCE_CUT,
         "sha256": hashes,
     }
-    write_json(OUT / "manifest.json", manifest)
+    if releases:
+        manifest["assessment_releases"] = [release.provenance for release in releases]
+        manifest["parquet_sha256"] = releases[0].provenance["source_sha256"]
+        manifest["assessed_count"] = int(df["verification_status"].ne("UNVERIFIED").sum())
+        manifest["with_coordinates"] = projects["meta"]["feature_count"]
+    write_json(output / "manifest.json", manifest)
+    if releases:
+        from assessment_preview import make_preview
+
+        preview = make_preview(output, args.preview_against)
+        checksum = write_json(output / "preview.json", preview)
+        print(f"Review {output / 'preview.json'}; preview SHA-256: {checksum}")
     for name, h in hashes.items():
-        size = (OUT / name).stat().st_size
-        print(f"  {name:16} {size/1024:8.1f} KB  {h[:12]}")
+        size = (output / name).stat().st_size
+        print(f"  {name:16} {size / 1024:8.1f} KB  {h[:12]}")
 
 
 if __name__ == "__main__":

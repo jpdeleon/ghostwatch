@@ -89,6 +89,15 @@ verified geometry, live measurements and results remain pending. Its geometry an
 width parameters are hypotheses to validate before any bridge tiers ship. Bridges
 remain context today.
 
+The [new-road experiment](experiments/new-roads.md) also supplies frozen sampling,
+independent labels, project-dated imagery and held-out evaluation. Use that workflow
+for release evidence; the calibration allowlist above is an exploratory baseline.
+The [reviewed release workflow](experiments/map-integration.md) now connects either
+experiment to explicit scientific acceptance, per-project decisions, a coordinated
+bake preview, promotion and rollback. Reports alone never activate tiers. No real
+approved releases are included; without one, roads remain excluded and bridges
+remain context.
+
 ## Suggested order
 
 1. **New roads.** Start with the reviewed shortlist and allowlist command above.
