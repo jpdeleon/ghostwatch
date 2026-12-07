@@ -2,6 +2,14 @@
 
 How GhostWatch uses free satellite imagery to verify whether infrastructure projects were actually built.
 
+This guide describes the library's point-buffer method. The separate
+[bridge crossing experiment](experiments/bridges.md) uses reviewed crossing and
+approach polygons, adds green/NIR NDWI, and shares dated 365-day windows with the
+[new-road experiment](experiments/new-roads.md). Both experiments use explicit SCL
+pixel masking and 20 m reductions, with no SAR fallback. Their guides define the
+experimental rules and held-out evaluation; no measured bridge results or production
+bridge tiers are available yet.
+
 ---
 
 ## The Core Insight

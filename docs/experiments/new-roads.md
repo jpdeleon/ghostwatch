@@ -75,8 +75,8 @@ The default is the existing 500 m point-buffer baseline, not road-line sampling.
 permitted window end; future as-of dates are rejected. A `.run.json` file records
 parameters, collection, completion timestamp, windows/mask policy, source and
 artifact checksums and code checksums (including shared index/reducer and candidate
-selection code). Non-finite or nonpositive classifier thresholds fail before
-Earth Engine initialization.
+selection code, plus the shared `experiment_common.py` review/metric helpers).
+Non-finite or nonpositive classifier thresholds fail before Earth Engine initialization.
 Use a new output prefix for each run. A failed run produces no completed run manifest.
 
 ## Held-out evaluation
@@ -90,9 +90,11 @@ python scripts/new_road_experiment.py evaluate \
   --out tmp/new-roads/evaluation.json
 ```
 
-Evaluation verifies artifact hashes, exact prediction coverage and known class names.
-It reports approved/rejected counts and only computes accuracy-related metrics on
-the frozen held-out split:
+Review manifests and completed run records must have `schema_version: 1` and
+`kind: "new_roads"`; bridge artifacts and unknown schemas are rejected. Frozen splits
+must be `tuning` or `evaluation`. Evaluation verifies artifact hashes, exact prediction
+coverage and known class names. It reports approved/rejected counts and only computes
+accuracy-related metrics on the frozen held-out split:
 
 - Construction detection among independently labelled built roads.
 - Raw `no_change` predictions among built roads and among `not_visible` roads.

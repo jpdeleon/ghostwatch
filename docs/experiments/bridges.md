@@ -16,6 +16,14 @@ python scripts/bridge_experiment.py prepare --sample 100 --seed 42 \
   --out tmp/bridges/sample.csv
 ```
 
+Both `prepare` and `run` accept `--parquet`, defaulting to
+`data/raw/dpwh/dpwh_projects.parquet` relative to the repository root. Run these
+commands from that root. The parquet used by `run` must match the manifest's SHA-256;
+a newer download cannot substitute for the frozen source. For a separate sample,
+use its generated manifest and geometry template throughout review, run and evaluation
+instead of the committed artifacts in the examples below. Keep each manifest unchanged;
+review edits belong in copies of its CSV and geometry template.
+
 The committed `data/experiments/bridges/sample.csv` contains 100 candidates across
 17 regions, including six mixed Bridges/Roads contracts. Its manifest freezes 70 tuning
 and 30 evaluation IDs and records the source parquet and initial review-sheet SHA-256.
@@ -43,7 +51,9 @@ overwrite any sample, manifest or geometry template and rejects undersized pools
 
 Copy the committed CSV and geometry template into `tmp/bridges/reviewed.csv` and
 `tmp/bridges/reviewed.geometry.geojson`. Keep the committed manifest for both commands.
-Review without seeing classifier predictions:
+Create `tmp/bridges/` first if needed. Review every row without seeing classifier
+predictions; the runner requires at least one approved row and evaluation requires
+at least one approved held-out row:
 
 - Keep every CSV ID and its frozen split. Set `review_status` to `approved` only for
   independently verified new crossings; otherwise set `rejected` and explain why in
@@ -81,7 +91,8 @@ Fill each feature's `properties`:
   an explicit human assertion that this crossing belongs to that contract.
 - `geometry_review_status`: `approved`.
 - `geometry_source`: recoverable imagery/geometry reference and tracing method.
-- `geometry_reviewer` and `geometry_date`: the reviewer and ISO review date.
+- `geometry_reviewer` and `geometry_date`: the reviewer and ISO review date
+  (`YYYY-MM-DD`, no later than today).
 
 Remove rejected projects' features from the geometry file, while retaining their CSV
 rows. The file must contain exactly one feature for each approved contract. Duplicate
@@ -116,12 +127,20 @@ GHOSTWATCH_EE_KEY=/path/to/service-account.json \
   --out tmp/bridges/predictions.csv
 ```
 
+The example uses the default reducer, association bound, clear fraction and index
+thresholds. `--as-of` defaults to today; future dates are rejected. `--max-offset-m`
+and all four index thresholds must be finite and positive. `--minimum-clear-fraction` must be finite and in `(0, 1]`.
+These experiment options set thresholds directly; `ghostwatch.yaml` and the library's
+threshold environment variables do not configure this runner. `GHOSTWATCH_EE_KEY`
+points to the service-account JSON used by the shared calibration initializer.
+
 `mean`, `p85`, `p90` and `p95` are supported. The runner shares the road experiment's
 365-day windows before construction and beginning the day after completion, exclusive
-end dates, collection availability and as-of checks. Invalid or immature windows
-abstain. It uses `COPERNICUS/S2_SR_HARMONIZED`, retains SCL classes 4/5/6 and reduces
-at 20 m because NDBI/BSI use B11. NDWI is `(B3 - B8) / (B3 + B8)`; this is green/NIR
-NDWI, not MNDWI. Bands are median-composited before computing the four indices.
+end dates, collection availability and as-of checks. The before window must start
+on or after 2017-03-28, and the full after window must end by `--as-of`. Invalid or
+immature windows abstain. It uses `COPERNICUS/S2_SR_HARMONIZED`, retains SCL classes
+4/5/6 and reduces at 20 m because NDBI/BSI use B11. NDWI is `(B3 - B8) / (B3 + B8)`;
+this is green/NIR NDWI, not MNDWI. Bands are median-composited before computing the four indices.
 
 Each corridor and each approach is reduced separately. A common valid mask across
 all four indices defines clear area. Valid pixel area, summed on the index grid,
@@ -132,7 +151,8 @@ The coverage calculation uses Earth Engine's documented
 [pixel-area reductions](https://developers.google.com/earth-engine/apidocs/ee-image-pixelarea)
 and [region reduction scale/projection rules](https://developers.google.com/earth-engine/guides/reducers_reduce_region).
 
-The explicit experimental crossing rule is:
+Index deltas are rounded to four decimal places before classification. The explicit
+experimental crossing rule is:
 
 - Water: NDBI must rise beyond its threshold and NDWI fall beyond its threshold for
   `construction_detected`.
@@ -145,13 +165,17 @@ These unvalidated rules are spectral signals, not proof of a completed deck. Eac
 approach separately uses the existing NDBI/NDVI/BSI classifier. Approaches never change
 the crossing class. The width gate is never applied, including below 30 m.
 
-Service/authentication failures fail the run, save completed records to `.partial.csv`
-and produce no completed `.run.json`. Use a new output prefix for a clean rerun.
-Completed runs record input/output hashes, code hashes, exact geometry, collection,
-dates, reducer, scale, masking/coverage policy, association bounds and effective
-thresholds. Inputs changed during execution fail certification. No credentials are
-stored in artifacts. Each prediction records separate component classes, reasons,
-index deltas, coverage fractions and the actual date windows when available.
+Service/authentication failures fail the run and produce no completed `.run.json`.
+Failures during the measurement loop save completed records to `.partial.csv`;
+initialization failures occur before partial output is written. Use a new output
+prefix for a clean rerun.
+Completed runs record input/output hashes, code hashes, the geometry-file checksum,
+collection, dates, reducer, scale, masking/coverage policy, association bounds and
+effective thresholds. Preserve the reviewed geometry file alongside the run record;
+the polygons themselves are not embedded in `.run.json`. Inputs changed during
+execution fail certification. No credentials are stored in artifacts. Each prediction
+records separate component classes, reasons, index deltas, coverage fractions and the
+actual date windows when available.
 
 ## Evaluate only the frozen held-out rows
 
@@ -165,9 +189,11 @@ python scripts/bridge_experiment.py evaluate \
   --out tmp/bridges/evaluation.json
 ```
 
-Evaluation checks experiment kind/schema, artifact checksums, exact approved-ID
-coverage and known classes for all three components. Road/bridge artifacts cannot
-be interchanged. Shared review, checksum and descriptive-metric helpers preserve the
+Run output CSVs, `.run.json` records and evaluation reports refuse overwrites.
+
+Evaluation checks experiment kind/schema (`kind: "bridges"`, `schema_version: 1`),
+artifact checksums, exact approved-ID coverage and known classes for all three
+components. Road/bridge artifacts cannot be interchanged. Shared review, checksum and descriptive-metric helpers preserve the
 road experiment's sample, imagery method and metric definitions.
 
 The report includes exclusions by region/split and only evaluates held-out rows:
@@ -175,7 +201,11 @@ The report includes exclusions by region/split and only evaluates held-out rows:
 - Detection and raw no-change errors on independently labelled built crossings.
 - Construction predictions and raw no-change predictions on `not_visible` crossings.
 - Cannot-tell labels, class counts, inconclusive results and assessability/abstention.
-- Changing approaches with an unresolved crossing, reported separately.
+  Assessability means a crossing class other than `insufficient_data`, including
+  `partial_construction`; abstention means `insufficient_data`. Both use all held-out
+  labels, while detection/no-change/inconclusive rates exclude `cannot_tell`.
+- At least one `construction_detected` approach with a crossing that is not
+  `construction_detected`, reported separately as a count (including `cannot_tell`).
 - Separate metrics for water, flyover and interchange crossings, and water widths
   below 30 m versus at least 30 m, with no width filtering.
 - Numerators, denominators and descriptive Wilson 95% intervals. Empty groups have
