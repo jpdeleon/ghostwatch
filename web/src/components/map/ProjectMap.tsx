@@ -186,8 +186,8 @@ export default function ProjectMap() {
     [byCategory],
   );
 
-  // A tab where nothing was satellite-checked (bridges: spans narrower than a 10m
-  // pixel) has no tiers to show, so the panel explains that instead of listing zeros.
+  // A tab where nothing was satellite-checked (bridges: no validated method yet) has
+  // no tiers to show, so the panel explains that instead of listing zeros.
   const notAssessed = byCategory.length > 0 && (counts.UNVERIFIED ?? 0) === byCategory.length;
   const activeTier = notAssessed ? "ALL" : tier;
 
@@ -381,7 +381,7 @@ export default function ProjectMap() {
         {notAssessed ? (
           <p className="mt-3 max-w-[210px] text-[11px] leading-snug" style={{ color: "var(--color-text-muted)" }}>
             {category === "BRIDGE"
-              ? "Bridges aren't satellite-checked: most spans are narrower than one 10m pixel. They are mapped as context; open any bridge for Wayback before/after imagery."
+              ? "Bridges aren't satellite-checked yet: the method hasn't been validated for them. They are mapped as context; open any bridge for Wayback before/after imagery."
               : "These projects aren't satellite-checked yet. They are mapped as context."}
           </p>
         ) : (
