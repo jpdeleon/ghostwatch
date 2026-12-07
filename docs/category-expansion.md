@@ -82,8 +82,12 @@ the allowlist. Earth Engine credentials are required to run the imagery step.
 
 [The new-bridge proposal](bridge-assessment-proposal.md) covers a separate experiment
 for completed new crossings, with reproducible keyword pools and independent imagery
-review. Its geometry and width parameters are hypotheses to validate before any
-bridge tiers ship. Bridges remain context today.
+review. The [executable bridge workflow](experiments/bridges.md) now prepares a
+frozen 100-contract sample, validates reviewed crossing/approach polygons, measures
+dated cloud-masked NDBI/NDVI/BSI/NDWI evidence and evaluates held-out rows. Labels,
+verified geometry, live measurements and results remain pending. Its geometry and
+width parameters are hypotheses to validate before any bridge tiers ship. Bridges
+remain context today.
 
 ## Suggested order
 

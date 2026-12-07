@@ -37,7 +37,8 @@ and independent dated before/after imagery without seeing classifier predictions
   parameters; use tuning examples only. Freeze parameters before the evaluation run.
 
 The runner requires every row to be reviewed and all approved rows to have independent
-sources and a reviewer. Rejected rows are retained for exclusion counts. Automated
+sources and a reviewer; whitespace-only entries are rejected. Rejected rows need
+an exclusion reason in `notes` and are retained for exclusion counts. Automated
 validation cannot establish the truth or independence of a human label.
 
 ## Imagery run
@@ -55,8 +56,10 @@ The runner checks the parquet against the frozen manifest and revalidates eligib
 IDs before Earth Engine initialization. Each project uses 365 days before `startDate`
 and 365 days beginning the day after `completionDate`; interval ends are exclusive.
 Invalid dates, windows before collection availability, incomplete after windows,
-empty imagery and inadequate clear-pixel coverage produce `insufficient_data`.
-Earth Engine/authentication failures fail the run; they are not counted as absence.
+empty imagery (reason `no_imagery`) and inadequate clear-pixel coverage produce
+`insufficient_data`. Earth Engine/authentication failures fail the run; they are not
+counted as absence. Results finished before a failure are saved to `.partial.csv` for
+inspection; rerun with a new output prefix to produce a complete run.
 
 The experiment retains SCL classes 4/5/6 (vegetation, bare ground and water) before
 forming median composites. NDBI uses B11, so reductions use 20 m sampling; resampling
@@ -64,12 +67,16 @@ would not create native 10 m SWIR detail. These choices follow the dataset's
 [band and SCL definitions](https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED).
 At least 25% of the approximate circular buffer area must have valid NDBI pixels in
 each composite, and all three index reductions must be available. This coverage
-threshold is experimental and can itself cause abstention.
+threshold is experimental and can itself cause abstention. Non-finite index values
+or pixel counts also abstain rather than producing a no-change result.
 
 The default is the existing 500 m point-buffer baseline, not road-line sampling.
 `--reducer p85`, `p90` and `p95` are alternatives for tuning. `--as-of` pins the latest
 permitted window end; future as-of dates are rejected. A `.run.json` file records
-parameters, windows/mask policy, source and artifact checksums and code checksums.
+parameters, collection, completion timestamp, windows/mask policy, source and
+artifact checksums and code checksums (including shared index/reducer and candidate
+selection code, plus the shared `experiment_common.py` review/metric helpers).
+Non-finite or nonpositive classifier thresholds fail before Earth Engine initialization.
 Use a new output prefix for each run. A failed run produces no completed run manifest.
 
 ## Held-out evaluation
@@ -83,13 +90,16 @@ python scripts/new_road_experiment.py evaluate \
   --out tmp/new-roads/evaluation.json
 ```
 
-Evaluation verifies artifact hashes, exact prediction coverage and known class names.
-It reports approved/rejected counts and only computes accuracy-related metrics on
-the frozen held-out split:
+Review manifests and completed run records must have `schema_version: 1` and
+`kind: "new_roads"`; bridge artifacts and unknown schemas are rejected. Frozen splits
+must be `tuning` or `evaluation`. Evaluation verifies artifact hashes, exact prediction
+coverage and known class names. It reports approved/rejected counts and only computes
+accuracy-related metrics on the frozen held-out split:
 
 - Construction detection among independently labelled built roads.
 - Raw `no_change` predictions among built roads and among `not_visible` roads.
 - Inconclusive predictions among known labels, plus `cannot_tell` label counts.
+- Review/exclusion counts by split and region, plus held-out label and class counts.
 - Numerators, denominators and descriptive Wilson 95% intervals; rates with no
   eligible examples are null, never zero.
 

@@ -18,12 +18,12 @@ def windows(start: object, completion: object, as_of: date) -> tuple | None:
     try:
         start_date = date.fromisoformat(str(start)[:10])
         finish_date = date.fromisoformat(str(completion)[:10])
-    except ValueError:
+        before = (start_date - timedelta(days=365), start_date)
+        after = (finish_date + timedelta(days=1), finish_date + timedelta(days=366))
+    except (ValueError, OverflowError):
         return None
     if finish_date < start_date:
         return None
-    before = (start_date - timedelta(days=365), start_date)
-    after = (finish_date + timedelta(days=1), finish_date + timedelta(days=366))
     if before[0] < COLLECTION_START or after[1] > as_of:
         return None
     return before, after
@@ -92,10 +92,17 @@ def assess(ee, row, as_of: date, buffer: int, reducer: str, thresholds=None) -> 
     a = measure(ee, geometry, *after, reducer)
     result["before_valid_pixels"] = b.get("valid_pixels", 0)
     result["after_valid_pixels"] = a.get("valid_pixels", 0)
+    if not b or not a:
+        result["reason"] = "no_imagery"
+        return result
     minimum = math.ceil(0.25 * math.pi * buffer**2 / SCALE_M**2)
     if any(
-        values.get("valid_pixels", 0) < minimum
-        or any(values.get(band) is None for band in ["ndbi", "ndvi", "bsi"])
+        not math.isfinite(values.get("valid_pixels", 0))
+        or values.get("valid_pixels", 0) < minimum
+        or any(
+            values.get(band) is None or not math.isfinite(values[band])
+            for band in ["ndbi", "ndvi", "bsi"]
+        )
         for values in [b, a]
     ):
         result["reason"] = "insufficient_clear_pixel_coverage"

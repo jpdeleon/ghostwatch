@@ -157,6 +157,18 @@ The frontend ([`web/`](web/)) is the same dashboard as the local tool, switched 
 
 ---
 
+## Experimental category workflows
+
+The [bridge crossing experiment](docs/experiments/bridges.md) provides sample
+preparation, independent label and polygon review, dated Sentinel-2 measurements
+with NDWI, and held-out evaluation. The [new-road experiment](docs/experiments/new-roads.md)
+uses the same review and artifact-validation contracts. Both include frozen pending
+review samples; independent labels, live imagery runs and measured results remain
+pending. These workflows do not publish classifications or map tiers; bridges remain
+context on the live map. See [category expansion](docs/category-expansion.md) for scope.
+
+---
+
 ## Real-World Examples
 
 ### Verify a single project location

@@ -6,35 +6,23 @@ import argparse
 import hashlib
 import json
 import math
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
 from category_candidates import PARQUET, completed_geocoded, new_roads
-
-LABELS = {"built", "not_visible", "cannot_tell"}
-CLASSES = {
-    "construction_detected",
-    "no_change",
-    "partial_construction",
-    "vegetation_cleared",
-    "insufficient_data",
-}
-
-
-def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def read_csv(path: Path) -> pd.DataFrame:
-    df = pd.read_csv(path, dtype={"contractId": str}, keep_default_na=False)
-    if (
-        "contractId" not in df
-        or df["contractId"].eq("").any()
-        or df["contractId"].duplicated().any()
-    ):
-        raise ValueError("CSV needs nonempty, unique contractId values")
-    return df
+from experiment_common import (
+    CLASSES,
+    LABELS,
+    classification_metrics,
+    digest,
+    read_csv,
+    validate_review,
+    verify_artifacts,
+)
+from experiment_common import (
+    rate as rate,
+)
 
 
 def candidates(parquet: Path) -> pd.DataFrame:
@@ -104,23 +92,7 @@ def prepare(parquet: Path, out: Path, sample: int, seed: int) -> pd.DataFrame:
 
 
 def reviewed(path: Path, manifest_path: Path) -> pd.DataFrame:
-    df = read_csv(path)
-    manifest = json.loads(manifest_path.read_text())
-    expected = {p["contractId"]: p["split"] for p in manifest["projects"]}
-    if len(expected) != len(manifest["projects"]) or set(df["contractId"]) != set(expected):
-        raise ValueError(
-            "Review IDs must match the frozen sample; mark rejected rows instead of deleting"
-        )
-    if not df["split"].eq(df["contractId"].map(expected)).all():
-        raise ValueError("Review split differs from the frozen sample")
-    if not df["review_status"].isin(["approved", "rejected"]).all():
-        raise ValueError("Finish reviewing every sample row (approved or rejected)")
-    approved = df.loc[df["review_status"].eq("approved")].copy()
-    if approved.empty or not approved["label"].isin(LABELS).all():
-        raise ValueError("Approved rows need built, not_visible or cannot_tell labels")
-    if approved[["before_source", "after_source", "reviewer"]].eq("").any().any():
-        raise ValueError("Approved rows need independent before/after sources and a reviewer")
-    return approved
+    return validate_review(path, manifest_path, "new_roads")
 
 
 def run(
@@ -132,18 +104,15 @@ def run(
     frozen = json.loads(manifest.read_text())
     if digest(parquet) != frozen["parquet_sha256"]:
         raise ValueError("Parquet changed since sample preparation")
-    eligible = set(candidates(parquet)["contractId"].astype(str))
+    source = candidates(parquet)
+    eligible = set(source["contractId"])
     if not set(approved["contractId"]).issubset(eligible):
         raise ValueError("Reviewed IDs are outside the new-road shortlist")
     if out.exists() or out.with_suffix(".run.json").exists():
         raise ValueError("Refusing to overwrite an experiment run")
     out.parent.mkdir(parents=True, exist_ok=True)
-    ids_path = out.with_suffix(".ids.csv")
-    if ids_path.exists():
-        raise ValueError("Run ID file already exists")
-    approved[["contractId"]].to_csv(ids_path, index=False)
     from calibrate_classifier import init_gee
-    from road_imagery import assess
+    from road_imagery import COLLECTION, assess
 
     from ghostwatch.config import get_settings
 
@@ -153,13 +122,19 @@ def run(
         "ndvi": settings.ndvi_change_threshold,
         "bsi": settings.bsi_change_threshold,
     }
+    if any(not math.isfinite(value) or value <= 0 for value in thresholds.values()):
+        raise ValueError("Classifier thresholds must be finite and positive")
     ee = init_gee()
-    source = candidates(parquet).assign(contractId=lambda frame: frame["contractId"].astype(str))
     selected = source.set_index("contractId").loc[approved["contractId"]].reset_index()
     records = []
-    for row in selected.itertuples():
-        records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
-        print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    try:
+        for row in selected.itertuples():
+            records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
+            print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    except Exception:
+        # Keep finished results for inspection; a partial run never gets a .run.json.
+        pd.DataFrame(records).to_csv(out.with_suffix(".partial.csv"), index=False)
+        raise
     pd.DataFrame(records).to_csv(out, index=False)
     predictions = read_csv(out)
     if set(predictions["contractId"]) != set(approved["contractId"]):
@@ -176,13 +151,18 @@ def run(
         "classifier_thresholds": thresholds,
         "method": "dated-road-point-v1",
         "as_of": as_of.isoformat(),
+        "completed_at_utc": datetime.now(UTC).isoformat(),
+        "collection": COLLECTION,
         "scale_m": 20,
         "window_days": 365,
         "clear_scl_classes": [4, 5, 6],
         "minimum_clear_fraction": 0.25,
         "code_sha256": {
             "runner": digest(Path(__file__)),
+            "common": digest(Path(__file__).with_name("experiment_common.py")),
             "imagery": digest(Path(__file__).with_name("road_imagery.py")),
+            "calibration": digest(Path(__file__).with_name("calibrate_classifier.py")),
+            "candidate_selection": digest(Path(__file__).with_name("category_candidates.py")),
             "classifier": digest(
                 Path(__file__).resolve().parent.parent / "ghostwatch/core/classifier.py"
             ),
@@ -191,30 +171,19 @@ def run(
     out.with_suffix(".run.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def rate(successes: int, total: int) -> dict:
-    if not total:
-        return {"numerator": successes, "denominator": 0, "rate": None, "wilson95": None}
-    p, z = successes / total, 1.96
-    center = (p + z * z / (2 * total)) / (1 + z * z / total)
-    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / (1 + z * z / total)
-    return {
-        "numerator": successes,
-        "denominator": total,
-        "rate": p,
-        "wilson95": [max(0, center - half), min(1, center + half)],
-    }
-
-
 def evaluate(review: Path, manifest: Path, predictions: Path, run_path: Path) -> dict:
     approved = reviewed(review, manifest)
+    sample = read_csv(review)
     record = json.loads(run_path.read_text())
-    for key, path in [
-        ("review_sha256", review),
-        ("manifest_sha256", manifest),
-        ("predictions_sha256", predictions),
-    ]:
-        if record[key] != digest(path):
-            raise ValueError(f"Experiment artifact changed: {key}")
+    verify_artifacts(
+        record,
+        "new_roads",
+        {
+            "review_sha256": review,
+            "manifest_sha256": manifest,
+            "predictions_sha256": predictions,
+        },
+    )
     pred = read_csv(predictions)
     if set(pred["contractId"]) != set(approved["contractId"]):
         raise ValueError("Predictions must cover exactly the approved sample")
@@ -224,9 +193,6 @@ def evaluate(review: Path, manifest: Path, predictions: Path, run_path: Path) ->
     rows = joined.loc[joined["split"].eq("evaluation")]
     if rows.empty:
         raise ValueError("No approved held-out evaluation projects")
-    known = rows.loc[~rows["label"].eq("cannot_tell")]
-    built = known.loc[known["label"].eq("built")]
-    absent = known.loc[known["label"].eq("not_visible")]
     return {
         "schema_version": 1,
         "kind": "new_roads",
@@ -235,33 +201,32 @@ def evaluate(review: Path, manifest: Path, predictions: Path, run_path: Path) ->
         "run_sha256": digest(run_path),
         "review_sha256": digest(review),
         "predictions_sha256": digest(predictions),
-        "sample_count": len(read_csv(review)),
+        "sample_count": len(sample),
         "approved_count": len(approved),
-        "rejected_count": len(read_csv(review)) - len(approved),
+        "rejected_count": len(sample) - len(approved),
+        "review_counts_by_split": {
+            split: {
+                status: int((sample["split"].eq(split) & sample["review_status"].eq(status)).sum())
+                for status in ["approved", "rejected"]
+            }
+            for split in ["tuning", "evaluation"]
+        },
+        "regional_counts": (
+            sample.groupby(["region", "split", "review_status"])
+            .size()
+            .rename("count")
+            .reset_index()
+            .to_dict("records")
+        ),
+        "evaluation_label_counts": {
+            label: int(rows["label"].eq(label).sum()) for label in sorted(LABELS)
+        },
+        "evaluation_class_counts": {
+            label: int(rows["change_class"].eq(label).sum()) for label in sorted(CLASSES)
+        },
         "tuning_count": int(approved["split"].eq("tuning").sum()),
         "evaluation_count": len(rows),
-        "cannot_tell": int(rows["label"].eq("cannot_tell").sum()),
-        "detection_on_built": rate(
-            int(built["change_class"].eq("construction_detected").sum()), len(built)
-        ),
-        "no_change_on_built": rate(int(built["change_class"].eq("no_change").sum()), len(built)),
-        "no_change_on_not_visible": rate(
-            int(absent["change_class"].eq("no_change").sum()), len(absent)
-        ),
-        "inconclusive_on_known": rate(
-            int(
-                known["change_class"]
-                .isin(
-                    [
-                        "insufficient_data",
-                        "partial_construction",
-                        "vegetation_cleared",
-                    ]
-                )
-                .sum()
-            ),
-            len(known),
-        ),
+        **{key: value for key, value in classification_metrics(rows).items() if key != "count"},
         "note": "Raw classifier classes; no production tier thresholds fitted or approved.",
     }
 

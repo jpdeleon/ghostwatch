@@ -2,8 +2,9 @@
 
 Bridges are currently mapped as context and are not satellite-checked. This proposal
 explores whether completed new bridges can be assessed with Sentinel-2 using crossing
-and approach geometry. The separate map-panel fix in PR #3 explains today's unassessed
-state; this proposal does not depend on that UI change being merged.
+and approach geometry. The executable workflow and pending review sample are described
+in the [bridge experiment](experiments/bridges.md). The separate map-integration
+follow-up handles presentation; no measured bridge results are available yet.
 
 ## Why a separate experiment is needed
 
@@ -71,14 +72,16 @@ a validated assessability rule or a production threshold.
    ambiguous sites stay context.
 3. **Test corridor and approach sampling.** Compare a corridor around 60 m wide plus
    separate approach boxes with the existing 500 m buffer. Compare mean and p85-p95
-   reducers. `calibrate_classifier.py --reducer pNN` supports percentiles, but currently
-   uses circular buffers: it does not implement crossing geometry or a bridge check.
+   reducers. The bridge runner now supports reviewed crossing/approach polygons and
+   mean, p85, p90 and p95 reducers. `calibrate_classifier.py --reducer pNN` remains the
+   circular-buffer baseline; it does not implement crossing geometry or a bridge check.
 4. **Test signals and dates.** Evaluate whether a deck-over-water change is supported
    by NDWI and NDBI, and assess earthwork/pavement signals on the approaches separately.
-   Add NDWI and inspect dry-season, cloud-masked composites before `startDate` and
-   after `completionDate`. These are proposed changes: current calibration uses
-   `infraYear` before windows and a fixed 2024-2025 after window, without NDWI or
-   explicit per-pixel cloud masking.
+   The bridge runner implements green/NIR NDWI, SCL pixel masking and 365-day windows
+   before `startDate` and beginning the day after `completionDate`. Dry-season-only
+   comparisons remain a hypothesis; the runner uses full-year windows. The separate
+   `calibrate_classifier.py` baseline still uses `infraYear` before windows and a fixed
+   2024-2025 after window, without NDWI or explicit per-pixel cloud masking.
 5. **Validate tiers before publication.** Fit bridge-specific rules using independent
    labels. A visible approach does not prove a deck exists; require crossing evidence.
    Review every proposed "no construction visible" result in high-resolution imagery
@@ -95,7 +98,8 @@ a validated assessability rule or a production threshold.
   counts and uncertainty. A flag distribution alone does not measure accuracy.
 - Publish the method, validation and chosen parameters before considering colored
   bridge tiers. No visible change is a prompt to investigate, never proof a bridge
-  is missing. This PR ships no bridge classifications or classifier thresholds.
+  is missing. The runner includes experimental signal thresholds for tuning, but
+  ships no measured bridge classifications or validated production thresholds.
 
 ## Known limits
 
@@ -109,6 +113,6 @@ a validated assessability rule or a production threshold.
 
 - [ ] Audit candidate and unmatched keyword pools against a manual sample
 - [ ] Build and verify crossing geometry; test the assessability hypotheses
-- [ ] Implement corridor/approach reducers, NDWI and date/cloud handling
+- [x] Implement corridor/approach reducers, NDWI and date/cloud handling (live run pending)
 - [ ] Collect independent labels and report held-out calibration results
 - [ ] Decide which bridges, if any, can receive tiers; keep the rest as context
