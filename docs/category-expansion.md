@@ -19,35 +19,73 @@ when it is large and new:
 
 ## Candidates
 
-Completed contracts with coordinates in the DPWH list (bettergov copy, downloaded
-2026-11-03), grouped by `componentCategories` and keywords in the description. Keyword
-groups overlap and are estimates.
+The counts below were reproduced on 2026-12-07 from the local bettergov-derived
+`data/raw/dpwh/dpwh_projects.parquet` (267,292 total records). Its SHA-256 is
+`ccccb656c19aff648e5d3d2b46e80b9ac924c4af2b955cc5cd2e553c9747da39`.
+The original download date is not recorded. This identifies the analyzed snapshot;
+a later download may produce different totals.
 
-| Work type | Visible? | Completed | Value |
-|---|---|---:|---:|
-| New roads on open land (bypass, diversion, road opening) | Yes | ~14,000 | ~₱530B |
-| Ports, wharves, causeways, reclamation | Yes | to count | |
-| Airports and runways (new or extensions) | Yes, not resurfacing | 463 | ₱23B |
-| Small water-impounding dams and reservoirs | Yes | ~180 | small |
-| Large buildings on empty lots (hospitals, evacuation centres) | Sometimes | ~1,800 evacuation centres | ₱25B |
-| Road widening | Weak | ~4,900 | ₱271B |
-| Concreting an existing gravel road | Barely | ~16,900 | ₱274B |
-| Multi-purpose halls and school buildings | Mostly no | ~54,000 | ~₱440B |
-| Repair, rehabilitation, maintenance, retrofit | No | ~40,000 | ~₱1T |
-| Water pipelines and water systems | No | ~2,700 | ₱24B |
+`scripts/category_candidates.py` selects status exactly `completed` after stripping
+and case normalization, and numeric, nonzero coordinates within latitude/longitude
+bounds. This leaves 188,941 contracts. It matches case-insensitive description regexes
+listed in `KEYWORDS`; only the new-road shortlist also requires the component category
+to equal `Roads`. Rows overlap, and values are full contract budgets, never sums across
+rows. Non-numeric budgets are omitted from the sum.
 
-Values are full contract budgets and are not added across rows.
+| Keyword pool | Contracts | Full budgets (₱B) |
+|---|---:|---:|
+| New-road shortlist | 2,286 | 173.29 |
+| Airports / runways | 596 | 31.38 |
+| Impounding dams / reservoirs | 52 | 1.15 |
+| Evacuation centres | 1,786 | 24.95 |
+| Road widening | 7,379 | 353.93 |
+| Concreting | 18,476 | 309.02 |
+| Multi-purpose halls / school buildings | 53,175 | 411.70 |
+| Repair / rehabilitation / maintenance / retrofit | 46,587 | 1,295.99 |
+| Pipelines / water systems | 2,237 | 17.65 |
 
-The port count is left open on purpose: a plain match on "port" also hits words like
-"support" and "transport", so it needs a word-boundary match and a manual sample.
+These are keyword pools, not counts of verified new construction or detectable sites.
+For example, airport matches include repairs; concreting does not establish whether
+the road was gravel; an evacuation-centre match does not establish an empty lot.
+Ports/causeways remain uncounted pending a reviewed selector (a plain `port` match
+also hits `support` and `transport`).
+
+The conservative new-road shortlist matches whole-word `bypass` or `diversion`, or
+`road` followed by whitespace and whole-word `opening`. It excludes descriptions
+containing repair, rehab, maintenance, retrofit, resurfacing, reblocking, concreting,
+widening, asphalt, overlay or improvement terms (including suffixes, as defined in
+`EXISTING_WORK`). It may miss valid projects, and every candidate still needs human
+review to confirm a new alignment on open ground.
+
+Reproduce the table and export the shortlist:
+
+```sh
+python scripts/category_candidates.py --new-roads-out tmp/new-road-candidates.csv
+```
+
+Review the exported descriptions and imagery, remove unsuitable rows, and save the
+accepted IDs as `tmp/new-road-reviewed.csv` (retain the `contractId` header). Then run:
+
+```sh
+python scripts/calibrate_classifier.py --category Roads \
+  --contract-ids tmp/new-road-reviewed.csv --sample 150 --out tmp/new-road-calibration.csv
+```
+
+The allowlist is applied before regional sampling; unknown or ineligible IDs and an
+empty selection fail before contacting Earth Engine. The sample size is approximate
+because allocation is per region. Running with `--category Roads` alone would include
+repairs and resurfacing and must not be used for this experiment. Calibration also
+requires a numeric `infraYear`, so remove candidates without one before approving
+the allowlist. Earth Engine credentials are required to run the imagery step.
 
 ## Suggested order
 
-1. **New roads.** Largest pool with a real signal. Run
-   `scripts/calibrate_classifier.py` on about 150 completed new-road contracts first, the
-   same test that set the flood-control cut, and add the category only if the detection
-   rate holds up. Limit: DPWH records each road as one point, not a line, so the check
-   sees only the stretch inside the buffer and long roads may read inconclusive.
+1. **New roads.** Start with the reviewed shortlist and allowlist command above.
+   Compare predictions for about 150 completed contracts with independently reviewed
+   before/after imagery before deciding whether to add colored tiers. The script's
+   flag distribution alone is not a detection-accuracy measurement. Limit: DPWH
+   records each road as one point, not a line, so the check sees only the stretch
+   inside the buffer and long roads may read inconclusive.
 2. **Ports and causeways, impounding dams, runways.** Small sets, strongest signal.
    Water-to-land changes need a water index (NDWI) next to NDBI. A completed port or dam
    with no change would be a strong lead.
