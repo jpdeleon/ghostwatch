@@ -167,6 +167,11 @@ review samples; independent labels, live imagery runs and measured results remai
 pending. These workflows do not publish classifications or map tiers; bridges remain
 context on the live map. See [category expansion](docs/category-expansion.md) for scope.
 
+The [reviewed release workflow](docs/experiments/map-integration.md) links accepted
+experiment evidence to explicit release decisions, coordinated bake previews and
+rollback. It preserves the current dataset by default. Real approved road/bridge
+releases remain pending; the presence of the integration code enables no tiers.
+
 ---
 
 ## Real-World Examples
@@ -628,6 +633,7 @@ npm install
 npm run dev       # Development server — port 3000
 npm run build     # Production build
 npm run lint      # ESLint
+npm test          # Map category/tier selection checks
 
 # Full stack (Docker)
 docker-compose up --build

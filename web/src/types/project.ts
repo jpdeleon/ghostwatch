@@ -55,6 +55,15 @@ export interface Project {
   change_class?: string | null;
   ndbi_d?: number | null;
   ndvi_d?: number | null;
+  assessment?: {
+    release_id: string;
+    category: "new_roads" | "bridges";
+    method: string;
+    as_of: string;
+    before_source: string;
+    after_source: string;
+    reviewed_at: string;
+  };
 }
 
 export interface VerificationResult {
