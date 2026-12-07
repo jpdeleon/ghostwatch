@@ -55,8 +55,10 @@ The runner checks the parquet against the frozen manifest and revalidates eligib
 IDs before Earth Engine initialization. Each project uses 365 days before `startDate`
 and 365 days beginning the day after `completionDate`; interval ends are exclusive.
 Invalid dates, windows before collection availability, incomplete after windows,
-empty imagery and inadequate clear-pixel coverage produce `insufficient_data`.
-Earth Engine/authentication failures fail the run; they are not counted as absence.
+empty imagery (reason `no_imagery`) and inadequate clear-pixel coverage produce
+`insufficient_data`. Earth Engine/authentication failures fail the run; they are not
+counted as absence. Results finished before a failure are saved to `.partial.csv` for
+inspection; rerun with a new output prefix to produce a complete run.
 
 The experiment retains SCL classes 4/5/6 (vegetation, bare ground and water) before
 forming median composites. NDBI uses B11, so reductions use 20 m sampling; resampling

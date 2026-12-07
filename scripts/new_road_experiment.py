@@ -138,10 +138,6 @@ def run(
     if out.exists() or out.with_suffix(".run.json").exists():
         raise ValueError("Refusing to overwrite an experiment run")
     out.parent.mkdir(parents=True, exist_ok=True)
-    ids_path = out.with_suffix(".ids.csv")
-    if ids_path.exists():
-        raise ValueError("Run ID file already exists")
-    approved[["contractId"]].to_csv(ids_path, index=False)
     from calibrate_classifier import init_gee
     from road_imagery import assess
 
@@ -157,9 +153,14 @@ def run(
     source = candidates(parquet).assign(contractId=lambda frame: frame["contractId"].astype(str))
     selected = source.set_index("contractId").loc[approved["contractId"]].reset_index()
     records = []
-    for row in selected.itertuples():
-        records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
-        print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    try:
+        for row in selected.itertuples():
+            records.append(assess(ee, row, as_of, buffer, reducer, thresholds))
+            print(f"[new-roads] {len(records)}/{len(selected)} {row.contractId}", flush=True)
+    except Exception:
+        # Keep finished results for inspection; a partial run never gets a .run.json.
+        pd.DataFrame(records).to_csv(out.with_suffix(".partial.csv"), index=False)
+        raise
     pd.DataFrame(records).to_csv(out, index=False)
     predictions = read_csv(out)
     if set(predictions["contractId"]) != set(approved["contractId"]):

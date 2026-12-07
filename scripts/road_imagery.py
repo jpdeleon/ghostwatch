@@ -92,6 +92,9 @@ def assess(ee, row, as_of: date, buffer: int, reducer: str, thresholds=None) -> 
     a = measure(ee, geometry, *after, reducer)
     result["before_valid_pixels"] = b.get("valid_pixels", 0)
     result["after_valid_pixels"] = a.get("valid_pixels", 0)
+    if not b or not a:
+        result["reason"] = "no_imagery"
+        return result
     minimum = math.ceil(0.25 * math.pi * buffer**2 / SCALE_M**2)
     if any(
         values.get("valid_pixels", 0) < minimum

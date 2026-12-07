@@ -218,3 +218,45 @@ def test_clear_before_after_signal_is_classified_in_the_right_direction(monkeypa
     assert result["ndbi_d"] == 0.3 and result["ndvi_d"] == -0.6
     assert result["before_end_exclusive"] == "2020-06-01"
     assert result["after_start"] == "2021-06-02"
+
+
+def test_empty_collection_reports_no_imagery(monkeypatch):
+    row = SimpleNamespace(
+        contractId="001",
+        startDate="2020-06-01",
+        completionDate="2021-06-01",
+        longitude=121,
+        latitude=14,
+    )
+    ee = SimpleNamespace(
+        Geometry=SimpleNamespace(Point=lambda _: SimpleNamespace(buffer=lambda _: "geometry"))
+    )
+    monkeypatch.setattr(imagery, "measure", lambda *args: {})
+    result = imagery.assess(ee, row, date(2026, 12, 7), 500, "mean")
+    assert (result["change_class"], result["reason"]) == ("insufficient_data", "no_imagery")
+
+
+def test_failed_run_keeps_partial_results_without_run_manifest(tmp_path, monkeypatch):
+    import calibrate_classifier
+
+    review, manifest, _, _ = fixture_files(tmp_path)
+    parquet = tmp_path / "source.parquet"
+    parquet.write_text("fixture parquet")
+    frozen = json.loads(manifest.read_text())
+    frozen["parquet_sha256"] = exp.digest(parquet)
+    manifest.write_text(json.dumps(frozen))
+    source = pd.DataFrame({"contractId": ["001", "002", "003", "004", "005"]})
+    monkeypatch.setattr(exp, "candidates", lambda _: source.copy())
+    monkeypatch.setattr(calibrate_classifier, "init_gee", lambda: object())
+
+    def flaky(ee, row, *args):
+        if row.contractId == "003":
+            raise RuntimeError("Earth Engine unavailable")
+        return {"contractId": row.contractId, "change_class": "no_change"}
+
+    monkeypatch.setattr(imagery, "assess", flaky)
+    out = tmp_path / "run.csv"
+    with pytest.raises(RuntimeError):
+        exp.run(parquet, review, manifest, out, 500, "mean", date(2026, 12, 7))
+    assert exp.read_csv(out.with_suffix(".partial.csv"))["contractId"].tolist() == ["001", "002"]
+    assert not out.exists() and not out.with_suffix(".run.json").exists()
