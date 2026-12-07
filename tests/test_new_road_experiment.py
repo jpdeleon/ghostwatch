@@ -33,7 +33,15 @@ def fixture_files(tmp_path):
         }
     )
     df.to_csv(review, index=False)
-    manifest.write_text(json.dumps({"projects": df[["contractId", "split"]].to_dict("records")}))
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "kind": "new_roads",
+                "projects": df[["contractId", "split"]].to_dict("records"),
+            }
+        )
+    )
     pd.DataFrame(
         {
             "contractId": df["contractId"],
@@ -54,6 +62,7 @@ def fixture_files(tmp_path):
             ("predictions_sha256", predictions),
         ]
     }
+    record.update(schema_version=1, kind="new_roads")
     run.write_text(json.dumps(record))
     return review, manifest, predictions, run
 
