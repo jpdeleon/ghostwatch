@@ -41,7 +41,7 @@ def test_allowlist_keeps_string_ids_and_rejects_ineligible_ids(tmp_path):
     df = pd.DataFrame({"contractId": ["001", "002"]})
     assert filter_contract_ids(df, path)["contractId"].tolist() == ["001"]
     path.write_text("contractId\n001\nmissing\n")
-    with pytest.raises(ValueError, match="outside the eligible category"):
+    with pytest.raises(ValueError, match="not eligible"):
         filter_contract_ids(df, path)
     path.write_text("contractId\n")
     with pytest.raises(ValueError, match="no eligible projects"):

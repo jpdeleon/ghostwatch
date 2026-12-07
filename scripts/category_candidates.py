@@ -88,7 +88,7 @@ def bridge_groups(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--parquet", type=Path, default=PARQUET)
-    ap.add_argument("--new-roads-out", type=Path, help="CSV allowlist for calibration")
+    ap.add_argument("--new-roads-out", type=Path, help="Shortlist CSV to review before calibration")
     ap.add_argument("--bridges", action="store_true", help="Report bridge keyword pools")
     ap.add_argument("--bridge-candidates-out", type=Path, help="CSV for manual bridge review")
     args = ap.parse_args()

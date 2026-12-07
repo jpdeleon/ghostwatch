@@ -93,7 +93,10 @@ def filter_contract_ids(df: pd.DataFrame, path: Path) -> pd.DataFrame:
     selected = df.loc[df["contractId"].astype(str).isin(ids)].copy()
     missing = set(ids) - set(selected["contractId"].astype(str))
     if missing:
-        raise ValueError(f"Allowlist contains {len(missing)} IDs outside the eligible category")
+        raise ValueError(
+            f"Allowlist contains {len(missing)} IDs not eligible "
+            "(category, status, location or infraYear)"
+        )
     if selected.empty:
         raise ValueError("Contract allowlist selects no eligible projects")
     return selected
