@@ -186,9 +186,15 @@ export default function ProjectMap() {
     [byCategory],
   );
 
+  // A tab where nothing was satellite-checked (bridges: spans narrower than a 10m
+  // pixel) has no tiers to show, so the panel explains that instead of listing zeros.
+  const notAssessed = byCategory.length > 0 && (counts.UNVERIFIED ?? 0) === byCategory.length;
+  const activeTier = notAssessed ? "ALL" : tier;
+
   const filtered = useMemo(
-    () => (tier === "ALL" ? byCategory : byCategory.filter((p) => p.verification_status === tier)),
-    [byCategory, tier],
+    () =>
+      activeTier === "ALL" ? byCategory : byCategory.filter((p) => p.verification_status === activeTier),
+    [byCategory, activeTier],
   );
 
   // Always render highlight tiers; cull the faint context to the viewport.
@@ -331,15 +337,26 @@ export default function ProjectMap() {
         style={{ backgroundColor: "var(--glass-bg)", border: "1px solid var(--color-border)" }}
       >
         <p className="instrument-label">Construction from space · Philippines</p>
-        <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
-          {formatNumber(counts.NOT_VISIBLE ?? 0)}
-          <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-ghost)" }}>
-            with no construction visible
-          </span>
-        </p>
-        <p className="mt-0.5 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
-          {formatPeso(flaggedValue)} across {formatNumber(byCategory.length)} mapped projects
-        </p>
+        {notAssessed ? (
+          <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
+            {formatNumber(byCategory.length)}
+            <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-text-muted)" }}>
+              mapped, not satellite-checked
+            </span>
+          </p>
+        ) : (
+          <>
+            <p className="stat-value mt-1 text-lg" style={{ color: "var(--color-text-primary)" }}>
+              {formatNumber(counts.NOT_VISIBLE ?? 0)}
+              <span className="ml-1.5 text-[11px] font-normal" style={{ color: "var(--color-ghost)" }}>
+                with no construction visible
+              </span>
+            </p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+              {formatPeso(flaggedValue)} across {formatNumber(byCategory.length)} mapped projects
+            </p>
+          </>
+        )}
 
         {/* Category toggle */}
         <div className="mt-3 flex gap-1">
@@ -360,39 +377,47 @@ export default function ProjectMap() {
           ))}
         </div>
 
-        {/* Tier chips with counts */}
-        <div className="mt-2 flex flex-col gap-1">
-          {TIER_FILTERS.map((opt) => {
-            const active = tier === opt.value;
-            const swatch =
-              opt.value === "ALL" ? "var(--color-accent)" : VERIFICATION_COLORS[opt.value] ?? "#768d87";
-            return (
-              <button
-                key={opt.value}
-                onClick={() => setTier(opt.value)}
-                aria-pressed={active}
-                className="flex min-h-[34px] items-center justify-between gap-3 rounded px-2.5 py-1.5 text-left transition-colors"
-                style={{
-                  backgroundColor: active ? "var(--color-surface-elevated)" : "transparent",
-                  border: active ? "1px solid var(--color-border-strong)" : "1px solid transparent",
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: swatch }} />
-                  <span
-                    className="text-[11px]"
-                    style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-muted)" }}
-                  >
-                    {opt.label}
+        {/* Tier chips with counts, or why there are none */}
+        {notAssessed ? (
+          <p className="mt-3 max-w-[210px] text-[11px] leading-snug" style={{ color: "var(--color-text-muted)" }}>
+            {category === "BRIDGE"
+              ? "Bridges aren't satellite-checked: most spans are narrower than one 10m pixel. They are mapped as context; open any bridge for Wayback before/after imagery."
+              : "These projects aren't satellite-checked yet. They are mapped as context."}
+          </p>
+        ) : (
+          <div className="mt-2 flex flex-col gap-1">
+            {TIER_FILTERS.map((opt) => {
+              const active = tier === opt.value;
+              const swatch =
+                opt.value === "ALL" ? "var(--color-accent)" : VERIFICATION_COLORS[opt.value] ?? "#768d87";
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => setTier(opt.value)}
+                  aria-pressed={active}
+                  className="flex min-h-[34px] items-center justify-between gap-3 rounded px-2.5 py-1.5 text-left transition-colors"
+                  style={{
+                    backgroundColor: active ? "var(--color-surface-elevated)" : "transparent",
+                    border: active ? "1px solid var(--color-border-strong)" : "1px solid transparent",
+                  }}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: swatch }} />
+                    <span
+                      className="text-[11px]"
+                      style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-muted)" }}
+                    >
+                      {opt.label}
+                    </span>
                   </span>
-                </span>
-                <span className="stat-value text-[10px]" style={{ color: "var(--color-text-muted)" }}>
-                  {formatNumber(counts[opt.value] ?? 0)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span className="stat-value text-[10px]" style={{ color: "var(--color-text-muted)" }}>
+                    {formatNumber(counts[opt.value] ?? 0)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <p
           className="mt-3 max-w-[210px] border-t pt-2 text-[10px] leading-snug"
