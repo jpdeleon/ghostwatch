@@ -115,4 +115,6 @@ The code and unlabelled sample are provided. Independent labels, the live imager
 run, measured results and a decision about road tiers remain pending. Publish the
 held-out report and assess its uncertainty before proposing a production release.
 Do not enable colored road tiers based on this workflow's existence or a raw flag
-rate. The separate map-integration PR handles any eventual release contract.
+rate. The [reviewed release workflow](map-integration.md) now defines the separate
+release contract, scientific acceptance decision, per-project review, coordinated
+bake preview, promotion and rollback. A report alone cannot publish tiers.

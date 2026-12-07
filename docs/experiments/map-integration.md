@@ -24,18 +24,20 @@ The source parquet is supplied separately; its checksum must match the experimen
 Inspect the executable release schema and validate a completed release:
 
 ```sh
+mkdir -p tmp
 python scripts/assessment_release.py schema > tmp/assessment-release.schema.json
 python scripts/assessment_release.py validate tmp/road-release/release.json \
   --parquet data/raw/dpwh/dpwh_projects.parquet
 ```
 
-The schema rejects unknown fields, pending/rejected decisions, empty reviewer/source
-fields and invalid tiers. These are the required release fields:
+The release schema rejects unknown fields, pending/rejected decisions, empty review
+fields and invalid tiers. Validation also checks source references in the linked
+experiment artifacts. These are the required release fields:
 
 | Field | Requirement |
 |---|---|
 | `schema_version`, `kind` | `1`, `assessment_release` |
-| `release_id` | Unique descriptive ID using letters, digits, dots, underscores or hyphens |
+| `release_id` | Unique ID of 1–80 characters; start with a letter or digit, then use letters, digits, dots, underscores or hyphens |
 | `category` | `new_roads` or `bridges`; never flood control |
 | `source_sha256` | SHA-256 of the exact frozen source parquet |
 | `method` | `dated-road-point-v1` or `dated-bridge-corridors-v1`, matching the run |
@@ -59,9 +61,11 @@ A SHA-256 can be obtained with `shasum -a 256 path/to/file`.
 - Bridges also require `max_geometry_offset_m`, `max_approach_gap_m` and
   `water_width_gate_applied`.
 
-The validator checks artifact hashes, category, method, effective parameters, recorded
-code hashes and source consistency. It recomputes the held-out report from the linked
-review, manifest, run and predictions and requires an exact match. It rechecks source
+The validator checks artifact hashes, category, method, effective parameters, the
+presence and format of recorded code hashes, and source consistency. Code hashes
+record run provenance; they are not compared with the current checkout. It recomputes
+the held-out report from the linked review, manifest, run and predictions and requires
+an exact match. It rechecks source
 eligibility, including mixed bridge-component contracts, and validates bridge geometry
 against the original source coordinates. Duplicate/unknown IDs, edited splits, stale
 snapshots and unreviewed or incomplete experiment inputs fail before bake output.
@@ -95,7 +99,9 @@ width rule.
 
 Each `projects` item requires `contractId`, `tier`, boolean `eligible` and `assessable`,
 `reviewer`, `reviewed_at` and `notes`. `eligible` must be true and the ID must be in the
-approved experiment and conservative source shortlist. A release can select a subset:
+approved experiment and conservative source shortlist. `projects` must be nonempty;
+a release can select a subset of approved rows from either frozen split. Acceptance
+metrics still use only held-out rows:
 
 | Tier | Required evidence |
 |---|---|
@@ -109,7 +115,9 @@ approved experiment and conservative source shortlist. A release can select a su
 of the independent before/after imagery before publishing each proposed absence
 observation. For bridges, only the crossing's class can support a tier: approach
 changes cannot override an unresolved crossing. `insufficient_data` must remain
-`UNVERIFIED`. Existing flood-control absence scores and cutoffs are never applied to
+`UNVERIFIED`. Assessed observations require finite NDBI/NDVI/BSI deltas, plus NDWI
+for bridges; any supplied deltas must be finite even for context observations.
+Existing flood-control absence scores and cutoffs are never applied to
 released observations; their absence scores remain null. Release hashes and decision
 provenance enter the dataset manifest, and project-level imagery sources enter the map
 popup. Every observation remains a prompt for review, not proof of project completion
@@ -118,7 +126,36 @@ Released popups use Wayback for exploration and display the release's independen
 before/after references. Existing showcase imagery remains available through a saved
 case link, but is not presented as the released observation's imagery pair.
 
+### Static output contract
+
+Released GeoJSON features carry an optional `properties.assessment` object with
+`release_id`, `category`, `method`, `as_of`, `before_source`, `after_source` and
+`reviewed_at`. Here `category` is `new_roads` or `bridges`; the map's `project_type`
+remains `ROAD` or `BRIDGE`. `reviewed_at` is the individual observation's review date.
+The baked `absence_score` is null for released observations. Existing features without
+a release retain their previous shape. The popup renders a source as a link only
+when the entire reference is an HTTP(S) URL; other references appear as text.
+
+The release manifest adds `assessment_releases`, `parquet_sha256` and `assessed_count`.
+Each release entry records its ID, category, release/source hashes, method, effective
+parameters, decision, artifact hashes and selected project count. `classified_count`
+continues to count input flood CSV rows; `assessed_count` counts selected contracts
+whose tier is not `UNVERIFIED`, including released observations. The existing
+`classified_components`, `context_components` and `absence_cut` describe the default
+flood-control path; they are not eligibility rules or cutoffs for released categories.
+
 ## Bake a coordinated preview
+
+Run commands from the repository root with the project Python dependencies installed
+(see the [bridge setup](bridges.md#prepare-the-frozen-review-sample)). Bake options:
+
+| Option | Default | Purpose |
+|---|---|---|
+| `--classification` | None | Current flood-control CSV from `calibrate_classifier.py`; missing files load no classifications |
+| `--parquet` | `data/raw/dpwh/dpwh_projects.parquet` | Source snapshot, resolved from the repository root by default |
+| `--release` | None | Release JSON; repeat once per active category |
+| `--preview-against` | `web/public/data` | Baseline for preservation checks and preview hashes |
+| `--out` | `web/public/data` | Output directory; must be new and separate from the default public-data directory for release bakes |
 
 Supply the current flood classification CSV and complete active road/bridge releases:
 
@@ -144,6 +181,9 @@ from one frame. It records release/source provenance and checks the coordinated 
 and file hashes. Totals describe all selected contracts; mapped counts describe valid
 coordinates. Unreleased bridges stay context; unrelated Roads contracts remain excluded.
 The original `--classification` behavior is preserved when no release is supplied.
+That mode writes directly to `--out` and does not perform release preservation checks
+or create `preview.json`; omitting releases is not a way to rebuild an active release
+dataset safely.
 
 `preview.json` records before/after mapped category/tier counts, added/removed IDs,
 tier changes, baseline file hashes, new file hashes and release hashes. The bake prints
@@ -182,9 +222,13 @@ python scripts/assessment_preview.py promote \
   --target web/public/data --backup tmp/map-data-before-release
 ```
 
-The target must still match the preview's baseline hashes. The preview's checksums,
-counts and release provenance are rechecked. Promotion stages a copy of the existing
-data directory, replaces the four managed files together and keeps cases, tiles and
+The target must still match the preview's baseline hashes. Promotion rechecks the
+preview's checksums, coordinated dataset counts and presence of release provenance.
+It does not rerun scientific release validation or recompute the preview's listed
+changes; review those during preparation. Preview, target and backup directories
+must not overlap, and dataset trees must contain no symlinks.
+Promotion stages a copy of the existing data directory, replaces the four managed
+files together and keeps cases, tiles and
 Wayback assets. It moves the original directory to the unused backup path, then swaps
 in the staged directory. A swap failure restores the original. Keep backups outside
 public assets and on the same filesystem; do not build/deploy concurrently with the
@@ -201,6 +245,9 @@ python scripts/assessment_preview.py rollback \
 
 Rollback verifies both trees against the promotion receipt and refuses to discard later
 changes. It restores the entire original data directory, including ancillary imagery.
+Target, backup and archive must not overlap; the archive path must be unused. Keep
+the archive on the same filesystem for the directory renames. The receipt remains
+alongside the original backup path after rollback.
 A new release or changed baseline requires a fresh preview; never edit hashes to reuse
 an old approval. Actual accepted releases and public deployment remain pending until
 reviewed experiment evidence and scientific decisions are available.

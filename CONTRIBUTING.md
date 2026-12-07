@@ -25,12 +25,15 @@ cd web && npm install          # frontend
 ```bash
 ruff check . && ruff format --check .
 python3 -m pytest -q
-cd web && npm run build        # static export must succeed
+cd web && npm test && npm run build  # map selection checks + static export
 ```
 
 - Add a test for any behavior change in the classifier, indices, or adapters.
-- If you change the live data shape, re-run `scripts/bake_bridges.py` and verify
-  the frontend still renders.
+- If you change the live data shape, use `scripts/bake_projects.py` with the current
+  flood-control classification CSV and verify the frontend still renders. Road/bridge
+  releases require the complete active release bundles and a separate preview; follow
+  the [reviewed release workflow](docs/experiments/map-integration.md) for validation,
+  promotion and rollback. Experiment reports alone cannot enable tiers.
 
 ## Reporting issues
 

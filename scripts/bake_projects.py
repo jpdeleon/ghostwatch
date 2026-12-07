@@ -7,10 +7,12 @@ visible", "no construction visible", "partial", or "inconclusive".
 
 Calibration finding (tmp/ghostmap-overhaul-*/run-notes.md): the library's binary
 detector over-flags (67-83% on flood control, because most flood-control work is
-spectrally weak). So markers come from a continuous absence_score (how flat/negative
-the built-up change is), not the raw flag. Only the strongest tail is shown in red.
+spectrally weak). So flood-control markers come from a continuous absence_score (how
+flat/negative the built-up change is), not the raw flag. Only the strongest tail is
+shown in red. Reviewed road/bridge releases supply explicit tiers with null scores;
+they never inherit the flood-control cutoffs.
 
-Tiers (descriptive observations, not accusations):
+Default flood-control tiers (descriptive observations, not accusations):
     VERIFIED       construction_detected     construction visible (green)
     NOT_VISIBLE    completed + flat/neg NDBI  no construction visible (red)
     PARTIAL        partial_construction       partial signal (amber)
@@ -21,8 +23,13 @@ Absence of a visible signal has many innocent causes (small or narrow structures
 projects finished outside the imagery window, cloud cover), so a red marker is a
 prompt to look, never proof a project is missing.
 
-No mock data. Tiers come from real Sentinel-2 deltas computed by
-scripts/calibrate_classifier.py (-> classification CSV).
+No mock data. Default flood-control tiers come from real Sentinel-2 deltas computed
+by scripts/calibrate_classifier.py (-> classification CSV). Without --release,
+bridges and mixed contracts remain context and Roads-only contracts are excluded.
+Repeat --release for complete active reviewed road/bridge bundles, using the current
+flood CSV. Release bakes require a new --out preview directory; --preview-against
+selects the baseline (default web/public/data). --parquet overrides the source.
+See docs/experiments/map-integration.md for validation, promotion and rollback.
 
 Usage:
     python3 scripts/bake_projects.py --classification tmp/.../flood_control_full.csv

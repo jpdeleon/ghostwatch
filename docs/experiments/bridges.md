@@ -215,5 +215,7 @@ Every report sets `publication_ready` to false. A descriptive width comparison c
 validate a cutoff by itself. Completion of the scientific experiment still requires
 independent reviewed labels and geometry, a live imagery run, held-out results and a
 written assessment of the width hypothesis. No measured detection rate is claimed by
-the pending sample or offline tests. A separate map-integration review must accept
-any eventual release contract before production bridge tiers can be considered.
+the pending sample or offline tests. The [reviewed release workflow](map-integration.md)
+now defines the separate release contract, scientific acceptance decision, per-crossing
+review, coordinated bake preview, promotion and rollback. A report alone cannot publish
+tiers; approaches cannot override crossing evidence in a released observation.

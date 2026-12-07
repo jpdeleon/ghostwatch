@@ -3,8 +3,9 @@
 Bridges are currently mapped as context and are not satellite-checked. This proposal
 explores whether completed new bridges can be assessed with Sentinel-2 using crossing
 and approach geometry. The executable workflow and pending review sample are described
-in the [bridge experiment](experiments/bridges.md). The separate map-integration
-follow-up handles presentation; no measured bridge results are available yet.
+in the [bridge experiment](experiments/bridges.md). The
+[reviewed release workflow](experiments/map-integration.md) implements the separate approval, map preview, promotion and rollback path; no measured bridge
+results or approved real releases are available yet.
 
 ## Why a separate experiment is needed
 
