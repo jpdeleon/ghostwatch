@@ -111,6 +111,10 @@ construction dates, rather than reviewer-edited copies of those metadata fields.
 
 ## Run dated Sentinel-2 measurements
 
+The [independent imagery review packet](imagery-review.md) prepares dated images,
+human review exports and a bridge tracing canvas. It also documents local Earth
+Engine OAuth; the service-account key below is optional when OAuth is configured.
+
 Freeze geometry, reducer and thresholds using tuning examples before inspecting
 held-out predictions. Never choose parameters from the evaluation rows.
 

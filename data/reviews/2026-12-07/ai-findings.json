@@ -1,0 +1,326 @@
+{
+  "new_roads/22FC0215": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758750+00:00",
+    "images_sha": "c4810a4caecd3911ebd13c177215870b8d92126e9fe78b6050b2335b7c38911e|c8af2c5ccba03da5ebf9b84b5b02640f5f3aae96cef4c699b6fbd4bed7580d6b",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "The 2021-06-21 image already shows a broad light-toned coastal road corridor and existing local roads near the source point. The 2022-10-18 image retains those alignments; the supplied point lies near the cemetery/coastal neighborhood rather than identifying a distinct new bypass segment. The pair does not establish the exact Cory Aquino Boulevard to Panotes Boulevard contract limits or a newly built alignment on open ground. Verify the route plan and construction footprint before assigning eligibility or a definitive label. An unresolved location is not evidence of absent construction. This is a frozen evaluation row; no classifier predictions or tuning decisions were used for this observation.",
+    "human_review_status": "pending",
+    "review_method": "Refreshed dated contact sheet inspected; original finding remains provisional."
+  },
+  "new_roads/24HE0061": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758827+00:00",
+    "images_sha": "063bc64c8e1c65c4f4999dcde691e5b387913d032e2750d98054d3044d71c0a0|fe2af313788f2277cde32d3a7f0e28809c1f84e9fed122b3147a68ca5e3dbc15",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "likely_ineligible_existing_alignment",
+    "notes": "Both the 2023-08-05 and 2025-01-18 images show a narrow sinuous dirt road through vegetated hills at the source point. The alignment predates the 2024-06-03 start; no clearly separate new bypass alignment is established in this small scene. Confirm the actual contract route and extent before excluding it from the new-alignment experiment. An unchanged existing track is not sufficient evidence of an absent contract elsewhere.",
+    "human_review_status": "pending",
+    "review_method": "Refreshed dated contact sheet inspected; original finding remains provisional."
+  },
+  "new_roads/22LC0091": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:03:23.023988+00:00",
+    "images_sha": "316fdd4065624c00b6d904540c181d4fb1f31516850d439ad038ad66e391755c|fda0bdd6ae9cf30eb0edbd4e42e1bad3da63e5b9c05e39ae18e967f39decdafc",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "likely_ineligible_existing_alignment",
+    "notes": "A continuous east-west road is already visible at the source point in the 2021-07-24 image, before the 2022-02-22 start. The 2024-01-05 image shows a lighter surface along essentially the same alignment. This may be paving or improvement of an existing road, rather than a new alignment on open ground. Proposed exclusion from the new-alignment experiment requires human confirmation of the actual contract segment. This is not evidence of missing construction.",
+    "human_review_status": "pending"
+  },
+  "new_roads/22PI0048": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:46:23.663936+00:00",
+    "images_sha": "5972a76c2e0ccbea05bd9a776822036d20fa1b4bda850e1bb887f4fe1179ceda|c8cb9c55f4bd67ece141b2557ce29163ed25d86015627bc99b37a182e43b0712",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "Both the 2021-04-19 and 2023-07-09 images show an existing bridge at the source point, with built-up approaches on both banks. The later scene shows bank-side works and access/surface changes, but the source point does not establish which new bypass road segment belongs to Package D. Verify the Chico Karayan Bridge to Lanao to Tikitik road alignment and package limits using contract plans. Existing bridge visibility cannot establish completion or absence of the named road contract.",
+    "human_review_status": "pending"
+  },
+  "new_roads/24PD0022": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:03:23.024043+00:00",
+    "images_sha": "9ccbe90c23b0967d464e05e8c2d66e61c3de93508be028b65fb20951f2f1d6be|2b6eedf81f7927f2941e392c0a70930f88f50f3164ae254e5128ec74c2fef098",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "likely_ineligible_existing_alignment",
+    "notes": "The source point is near an existing curved road in a built-up hillside neighborhood in both the 2024-02-18 and 2025-08-04 images. The later image shows a lighter, possibly improved or widened surface along portions of that route, but a distinct new alignment on open ground is not established. Verify the Quirino Highway to Quezon Hill Road 1 contract limits and any offset segment using a route plan. Proposed exclusion is provisional; the imagery does not prove missing construction.",
+    "human_review_status": "pending"
+  },
+  "new_roads/18OB0445": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:03:23.024092+00:00",
+    "images_sha": "ab8d386ae92c792c294199b117a189d2972c83779258b4a1104fb9075390766d|1aa17d73512564cc17bd9b38f6671281b0e6ef7cd492c40496f9b2963b723823",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "The 2018-05-26 image shows paths/cleared ground beside the river and SM Marikina, with shadow/cloud over part of the scene. The 2020-03-25 image shows a broader light-toned paved/graded route along the peninsula riverbank and associated clearing. Physical road/paving changes are visible, but the source point lies inside the peninsula rather than on the visible alignment. Human verification must establish the named bypass footprint and whether this is a new alignment or improvement of existing paths. Do not infer contract completion from proximity.",
+    "human_review_status": "pending"
+  },
+  "new_roads/18OB0258": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:03:23.024139+00:00",
+    "images_sha": "d701e9bc8dda36d063793842403cb67c2e33e6a3bdbbcc2a4239a833b0916c3e|a0cea6baf38e552ecad15b0fdf672b3f607ab78e20754baf6dcb6250ccb5b440",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "A thin track/path is visible on the west bank of the channel in the 2017-06-07 image. The 2020-03-25 image shows a broader light-toned route beside that bank and around its southern bend, with adjacent cleared lots. Paving/road changes are visible, but the image pair does not establish the extent of the C-6 contract or new-alignment eligibility. Confirm the segment using an independent contract plan. The experiment before window starts 2017-03-26, earlier than its Sentinel-2 availability gate of 2017-03-28; do not weaken that gate to obtain an assessment.",
+    "human_review_status": "pending"
+  },
+  "bridges/22L00004": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758850+00:00",
+    "images_sha": "99845cf012cf6889eae35e6314af827877c478be3d1aa76257d6a86391e97a72|d238f8a488c0e8c56dc915cf4a2d357131b24eab2fef4d242d9b6d738d5eca1b",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_crossing_location_confirmation",
+    "notes": "The 2021-07-24 image shows a cleared coastal strip and a pier beside the source point. The 2024-01-24 image shows a substantial new surfaced coastal road corridor in that strip. This is visible road/approach construction, but the small scene does not identify a separate bridge crossing or establish the Package 1 bridge deck. Locate the contract crossing and inspect a wider scene before tracing geometry or labelling the bridge built. Approach construction alone cannot establish deck completion; no approved crossing type, channel width or absence finding is inferred.",
+    "human_review_status": "pending",
+    "review_method": "Refreshed dated contact sheet inspected; original finding remains provisional."
+  },
+  "bridges/21L00141": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758859+00:00",
+    "images_sha": "08e97b8c0e9125ee326a1541e04e08c8e9e81f279b1c5a74141f638f336c9852|c9f81f58c822c8f1e5f8d473b9ca927dd0999e21f17908101325edd4732390f4",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_partial_substructure_scope_confirmation",
+    "notes": "The 2021-07-24 image shows an existing at-grade junction and road. The 2024-01-24 image shows new light concrete-looking works along the road near the junction, including the southwest approach area, but does not establish a completed continuous elevated deck in this scene. The description explicitly specifies partial substructure, so deck visibility cannot determine whether that scope was completed. Verify the contract phase, exact structures and eligibility before drawing crossing/approach geometry. No absence claim, approved crossing type or measured channel width is inferred.",
+    "human_review_status": "pending",
+    "review_method": "Refreshed dated contact sheet inspected; original finding remains provisional."
+  },
+  "bridges/23D00059": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T02:03:23.024233+00:00",
+    "images_sha": "19e2bd2b205965bff480bd042960bc1a5be1e6506821da78fca7381064ba9fee|85d40eb5434a53e1425ff063e250088aa21745b670af734c38a92bab287caa9f",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_structure_and_contract_confirmation",
+    "notes": "A curved elevated structure is already visible beside the source point in the 2022-09-10 image, before the 2023-04-04 start. The 2025-07-11 image shows a straight elevated-looking span to the north in addition to the curved structure, but cloud obscures much of the western scene and part of the source-point surroundings. The target construction phase and crossing/approach association are unresolved. An existing deck or visible approach cannot establish completion of this contract. Obtain a clearer after image and verify the exact structure before tracing geometry. No channel width or approved geometry is inferred.",
+    "human_review_status": "pending"
+  },
+  "new_roads/23K00080": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758818+00:00",
+    "images_sha": "0c843a761a63ec11e1a0ab69779574186278c2930c987ceda6cf437af232eee0|21d4d26c6a9836e5936fcf87ca6d560806f670edb2db06acc01e951e4f8d9e80",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "likely_ineligible_existing_alignment",
+    "notes": "A narrow curving dirt route already crosses the source point in the 2022-10-31 image. In 2024-11-24 its northern section appears broader and light surfaced along essentially the same alignment. Physical road improvement is visible, but this scene does not establish a separate new bypass alignment on open ground. Verify the Cagayan de Oro contract route and whether the named segment is an existing-road improvement. No absence claim is inferred.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "new_roads/20J00173": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758824+00:00",
+    "images_sha": "46b65c52584a4c5b45cdca0c6d5ca704328a69a321b2b86c64e40a6d7cbaf141|01ef80b9706a502c3167595b100de916203ddb96e1069c0619e5c1ba1d541e3f",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "The 2019-12-28 image already shows a broad cleared road/construction area next to a red-roof building near the source point. The 2023-01-01 image retains the main road alignment, with different vegetation and earth surfaces. A distinct new bypass segment cannot be associated with this contract from the point alone. Confirm package limits and any route outside the scene. Existing earthworks do not establish contract completion or absence.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "new_roads/19M00014": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758829+00:00",
+    "images_sha": "fc51e840481ef66ce90cfe4c6a6e0c1af1d65621d0cde55db69feff614950608|de99309b20e4c6685b6d234528f5a0f9993d9d6114c5fc145c9e7d5fa71d091e",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "In 2018-11-30 a wide light-surfaced section is already visible north of the source point, continuing as a narrow alignment to the southwest. In 2020-04-13 the light surfaced corridor extends farther southwest across the fields. Paving or road-footprint change is visible, but whether the contract created a genuinely new alignment rather than improving the existing trace remains unresolved. Confirm the Koronadal bypass contract limits before approving new-alignment eligibility.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "new_roads/19A00064": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758836+00:00",
+    "images_sha": "18e96291f52db7564ec9e93e3d1e8d746567a8db3d918d9ce91f80a11924291d|4235fe9da2ed9963312c515c5579bd4d7475999d4b8dea692443c2ee9ecf2d25",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "The 2019-03-03 image shows narrow roads/paths and fields near the source point. The 2021-04-03 image shows a broader light-toned road extending northeast across the fields and additional road-grid changes farther southeast. This is visible road construction/improvement, but the contract limits and whether the relevant segment replaces an existing path need human verification. Do not interpret the nearby changes as proof of the entire Agoo diversion contract.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "new_roads/18PA0145": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758840+00:00",
+    "images_sha": "799f7112b3a5bf32fc95ef9ce260f24eba7a3a94890868747ded1061c7585e4a|4cec2541c1f4aa22407269309cf86fecbba27f949038221e598973490a29be62",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "A broad light-toned opened road corridor is visible along the west riverbank in 2019-06-06, linking the bridge approach to the southwestern bend and fields. In 2018-01-01 that bank segment is largely vegetated and lacks the later broad cut/surfaced corridor. Proposed built means a new road footprint is visually evident near the source point, not certification of full completion, pavement quality or contract scope. Confirm that this is the Sto Tomas-Luzong road-opening segment before approving eligibility.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "bridges/19FC0119": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758847+00:00",
+    "images_sha": "6b89945e630e076842b1d907a6c0a18a2dd9884470622a87c2dcaaf006d419d8|884f349af3a90188c454511cacf67cb33e516fab22f9f1528bde3932ee559218",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_structure_and_phase_confirmation",
+    "notes": "The 2021-08-06 image shows a light rectangular bridge/deck spanning the small winding channel immediately northeast of the source point, with connecting approaches. The 2019-05-01 image shows a narrower brown route/crossing there without the later light deck footprint. Proposed built refers to visible crossing structure, not certification of completion. Verify that this is Binawangan Bridge 2 and the Phase II scope; independently trace the crossing and approaches and measure channel width before geometry approval.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "bridges/24CI0045": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758854+00:00",
+    "images_sha": "fe5681186e54225d6c8cb2741f4f632325d7b2c3febde04c24c04b2ad9988635|4dd9f6f9389ad836d5bee9c3403caceb1ff1f06f189db49e57751c5c19e6be2d",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_structure_and_phase_confirmation",
+    "notes": "A continuous dark, lane-marked elevated-looking deck with strong side shadow crosses the junction in 2025-01-16. The 2023-03-07 image shows the earlier at-grade route and construction works without that continuous deck. Proposed built records a visible new flyover footprint, not completion of this individual contract. This scene overlaps 23CI0065 at the same Cutcut structure; verify each contract phase separately and account for shared-site dependence in evaluation. No human-approved geometry or crossing type is supplied.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "bridges/23CI0065": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T06:07:42.758857+00:00",
+    "images_sha": "fe5681186e54225d6c8cb2741f4f632325d7b2c3febde04c24c04b2ad9988635|4dd9f6f9389ad836d5bee9c3403caceb1ff1f06f189db49e57751c5c19e6be2d",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_structure_and_phase_confirmation",
+    "notes": "The 2025-01-16 image shows a continuous dark, lane-marked elevated-looking deck and side shadow across the junction; in 2023-03-07 the corresponding route is at grade or under construction without the later continuous deck. Proposed built records the visible flyover footprint. The Phase III work scope must be verified independently; the paired images also cover the nearby 24CI0045 contract on the same structure, so these are not independent sites. Confirm contract association before geometry approval or any release claim.",
+    "human_review_status": "pending",
+    "review_method": "Dated contact sheets inspected; native mosaics also inspected for 23K00080, 18PA0145, 19FC0119 and 24CI0045."
+  },
+  "new_roads/22D00007": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134262+00:00",
+    "images_sha": "cf602df1bb59ded68353fa2074d5fdfd63a6c9160f22c98d009f69c4ad5fae66|19a1d851384ec91b4b8985c57db370b096a3b5e6528ca1edf04b6119a79583a4",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "A broad divided road is already visible north of the source point in 2021-06-10. The 2023-07-06 image retains that alignment and shows more finished road surfaces/land development nearby. The supplied point lies south of the road in a lot, so this pair does not establish the exact Bacoor Boulevard to Aguinaldo Highway contract segment or a distinct new alignment. Verify the project limits; no absence claim is inferred.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/21DF0217": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134347+00:00",
+    "images_sha": "87bf1ae34d4c3bac541f25ca341704af39a7f5b03cb098db6bca7f9436ab8666|14163f50fdffdcd0d63eca6a2d32541ddfe7ff33b0df0214f5d6d748f7704259",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_alignment_and_phase_confirmation",
+    "notes": "A broad light paved road is visible at the source point in 2023-03-06, where the 2021-04-23 image shows a narrower/unfinished trace alongside a separate broad graded corridor. The new paved footprint is visually evident, but grading/roads already existed nearby before this contract. Confirm the Lavanya section and phase before approving new-alignment eligibility. This is an evaluation row and no classifier prediction for it has been used.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/22DF0180": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134352+00:00",
+    "images_sha": "95058e907e6487328cf6181b5de3fa9db59ab6a2e4a54cb1b7253c4299237af6|21a192b4ba949267f50a62d021020b03bf0a935c6ae66ba1963c6e638ca76514",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_alignment_and_phase_confirmation",
+    "notes": "The 2023-03-06 image shows a much broader light-surfaced road curving southeast beside the housing area and new paving at the western junction. The 2021-04-23 image shows a narrower trace and less extensive paving there. Proposed built records the visible road footprint, not proof that all Segment IV work is complete or that this was a wholly new alignment. Verify the Lavanya contract boundaries and account for the nearby 21DF0217 corridor when assessing spatial dependence. No classifier output for this evaluation row has been consulted.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/18O00014": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134362+00:00",
+    "images_sha": "5a00c182bde53cff9347d57ba293788b90055daa7930083c621d2791e29d3e3f|40f9829e9c53d09a5ca152f0f25c808d7f658ef18826a2367f2057cd5a35d159",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "excluded_source_geolocation_city_mismatch",
+    "notes": "The source point at 14.5943256,120.9666368 resolves independently to Port Area, City of Manila, and both images show a port/container area with a major existing bridge. The contract describes Alabang-Zapote diversion road in Las Pi\u00f1as City. Exclude this frozen coordinate from the current point-based experiment on source-location data-quality grounds, pending a corrected-source protocol. This is not a missing-construction finding. Lookup: https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=14.5943256&lon=120.9666368&zoom=14 ; retained source file 18O00014-location-check.json.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/22PD0014": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134368+00:00",
+    "images_sha": "8ea1e7348ddbb203d729f5ab302d6f0a3a8406a2f4f7f465947914a3348c13c4|d29d71954ca737e15eb24b54b9eccdd6e66c8fb76736f94fe8ae0cec93e10014",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "Both 2022-01-08 and 2023-01-17 show a dense built-up neighborhood and existing roads near the source point. Small changes are visible, but a distinct new Magsaysay to Bokawkan diversion segment is not identifiable from this point alone. Verify a route plan and inspect the relevant corridor before assigning a built or absence label. Nearby roof/vegetation changes cannot substitute for a verified road footprint.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/19H00014": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134377+00:00",
+    "images_sha": "a9154d0e5ef1b5c88ab86dc4c8e914cc4b01c05252192daf657d4f039e4c5e41|55fb8d4107fc9957b5d0717e402abf6c143e39b321442718526736857214cc1e",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_station_and_contract_confirmation",
+    "notes": "The 2022-09-12 image shows a broad multi-lane road cutting across the source point and former vegetation/buildings; that corridor is not present in 2019-07-18. This is strong visual evidence of a new road footprint in the scene. Confirm that the footprint belongs to the specified Metro Cebu Expressway station 2+500 to 4+200 segment. Proposed built does not certify full completion, quality, road opening or contract association.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/20OB0390": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134379+00:00",
+    "images_sha": "e5d497179799d8b182f16789385000f7ceb90f6c7925cc305ab867108df72eb1|0c8d8bb67e93578a5089baa1171b48fcc7ed8526e68148a929e58eccc0ab325f",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_phase_confirmation",
+    "notes": "The north-bank road/path and paved area beside SM Marikina already appear in 2020-03-25. In 2023-03-06 there are riverbank/vegetation changes and a broad bridge/road structure partly visible farther southwest, but the source point does not identify the work package for this later Marcos Highway to J.P. Rizal bypass contract. Separate this phase from nearby 18OB0445 before assigning eligibility or a definitive label.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/21ED0196": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134382+00:00",
+    "images_sha": "ae3083e7624fe15fd2cb8378e43a4513c5a7ef874739ae7f85d2b91a938b2e8b|4005ba0be988383bdfac61d5ce3dbf00c98abe4cf02ea70f315f5b25a1f1d450",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "A new broad paved branch extends southeast from near the source point through fields in 2022-10-11. In 2021-05-26 those fields lack that broad branch; the older north-south road remains visible in both images. Proposed built refers to the new branch footprint. Confirm that this is the named Parang to Naujan Proper bypass segment and check the contract limits before eligibility approval.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/23OB0426": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134386+00:00",
+    "images_sha": "36f4a4ec5449775ac562db073f6d33216ec202ca724b37949d5c2c79e520851f|d487db85e88b1cc380b0a759fa93acb03a887779d8609d2f42b662266745ca5b",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_contract_alignment_confirmation",
+    "notes": "The 2025-04-25 image shows new light concrete/graded works around the drainage/retention area west of the source point, compared with 2023-07-06. The main canal and existing bank-side routes remain, and this crop does not establish a complete new bypass alignment linking PPTA to Cayetano Boulevard. Verify the contract route and the role of the visible drainage/crossing works. These changes are not evidence of absent construction.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "bridges/23HN0072": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134395+00:00",
+    "images_sha": "43b68da0476f647cc431e3ebe30dab1a54e222a96be19ccf98a4996971792041|e626ea929720fa3caaa9affd937cd8ae30a69a7bfbfe16db9249643950624297",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_crossing_location_confirmation",
+    "notes": "Both 2022-03-14 and 2025-01-18 show an urban road junction and large buildings beside a narrow channel. An existing road/crossing is visible, but a distinct new bridge deck for Barangay Basak/Tamiya cannot be isolated at the supplied point. Confirm the intended bridge footprint and contract scope before tracing crossing and approach polygons. A visually unchanged nearby road does not establish an absent bridge project.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "bridges/24A00039": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134400+00:00",
+    "images_sha": "eef12fe0b28c383b7410e5d7aa548566586cb8b0d2c3bab8451578d24fedb083|0a9b7681399c475ec6a916081a4e56ec88673d76ece1562b84d513d41a609bb8",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "visible_works_deck_unresolved",
+    "notes": "The 2025-09-29 image shows substantial new earthworks and construction equipment/foundation-looking works near the source point, compared with the 2023-11-13 riverbank scene. The crop does not establish a completed continuous bridge deck between the intended banks. Locate the Lacuben-Gabut Sur crossing and confirm its phase and full footprint. Visible site works are recorded explicitly and are not labelled absence.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "bridges/22IE0019": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134403+00:00",
+    "images_sha": "6bf04370d8a21e692aff8b033b3ec6cb1bf1849faa010aa27f7d6b876f1e7054|76fe42c9349713db6889f6be56c777b643fe9435d5b649743d759cd1bab963af",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "before_image_quality_and_crossing_unresolved",
+    "notes": "The 2021-07-27 image is hazy/low contrast, limiting reliable identification of the earlier crossing. The 2023-05-06 image shows a broad light-surfaced curved road and a small crossing/stream area farther north of the source point. Confirm the Hibulangan Bridge I structure and obtain a clearer before image before deciding whether the deck is new. The source point alone does not verify the bridge association.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "bridges/20PB0003": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134407+00:00",
+    "images_sha": "d8146061d5000e58d19c536ebc547cb4702dc7ef64abeee52377997371e72b3f|7fbfaeb1f5b0978a0dc462831a5a4a835ff0bc5d3ccd8cd44df555677206915b",
+    "proposed_label": "cannot_tell",
+    "proposed_eligibility": "needs_crossing_and_contract_confirmation",
+    "notes": "The 2020-02-13 and 2022-07-22 images show a river bend, changing bars/banks and a narrow ford/barrier-like trace near the source point. A distinct concrete bridge deck is not established in the crop, but the Package 1 description does not locate the specific intended crossing and the river morphology changes between captures. Verify the exact bridge footprint and sufficient image quality before any absence interpretation.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "bridges/21GJ0001": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:08:46.134412+00:00",
+    "images_sha": "a272d5fab9514d8f199352c84dd81ffd7cca18fa77ad1c5db24b42febfda01d8|86f03cbb309799472fd7e3866ed48683676dfda043931996259e7d776c15876b",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_structure_and_phase_confirmation",
+    "notes": "A continuous elevated flyover deck with clear side shadow crosses the road junction in 2022-11-29. In 2021-03-23 the corresponding corridor has at-grade road/construction works without the later continuous deck. Proposed built records the visible new flyover footprint. Verify the Buhang Phase II contract association and trace separate crossing/approach polygons before geometry approval. This is an evaluation row; no classifier output for it was used.",
+    "human_review_status": "pending",
+    "review_method": "Visual review of dated contact sheets; source-location audit also checked for 18O00014. No classifier predictions for these new IDs were used."
+  },
+  "new_roads/20L00103": {
+    "reviewer_kind": "AI",
+    "reviewed_at": "2026-12-08T15:25:23.872444+00:00",
+    "images_sha": "a7ef6360ef8ae963be275c3aada4d3413b4bb6a2c1c28854830b03ab576d4421|ef6ce7d74f1b94a02ca6e654b337b92edb889157e621460db2b74fdbb9925c6e",
+    "proposed_label": "built",
+    "proposed_eligibility": "needs_contract_package_confirmation",
+    "notes": "In 2022-06-15 a broad continuous surfaced coastal road occupies the shoreline at the source point, where 2020-10-29 shows shore/tidal ground, a short reclaimed strip and adjacent buildings without the later continuous roadway. This is clear visual evidence of a new road footprint near the supplied point. Confirm that this segment is Matiao-Magsaysay Coastal Road Package 2 and verify its limits before eligibility approval. Proposed built does not certify full completion, construction quality or the entire contract. This is an evaluation row; no classifier prediction for it was used to form this proposal.",
+    "human_review_status": "pending",
+    "review_method": "Native before/after mosaics visually inspected; exact-point acquisition metadata verified."
+  }
+}

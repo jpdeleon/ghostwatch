@@ -1,0 +1,32 @@
+{
+  "place_id": 259378725,
+  "licence": "Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "relation",
+  "osm_id": 104064,
+  "lat": "14.5889597",
+  "lon": "120.9686124",
+  "category": "boundary",
+  "type": "administrative",
+  "place_rank": 16,
+  "importance": 0.35974352801595927,
+  "addresstype": "suburb",
+  "name": "Port Area",
+  "display_name": "Port Area, Fifth District, Manila, Capital District, Metro Manila, 1018, Philippines",
+  "address": {
+    "suburb": "Port Area",
+    "city_district": "Fifth District",
+    "city": "Manila",
+    "state_district": "Capital District",
+    "region": "Metro Manila",
+    "ISO3166-2-lvl3": "PH-00",
+    "postcode": "1018",
+    "country": "Philippines",
+    "country_code": "ph"
+  },
+  "boundingbox": [
+    "14.5796636",
+    "14.5959404",
+    "120.9527135",
+    "120.9745660"
+  ]
+}

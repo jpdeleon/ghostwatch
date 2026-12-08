@@ -43,6 +43,10 @@ validation cannot establish the truth or independence of a human label.
 
 ## Imagery run
 
+Use the [independent imagery review packet](imagery-review.md) to prepare actual
+dated imagery and review exports. It also documents local Earth Engine OAuth;
+the service-account key in the example below is optional when OAuth is configured.
+
 ```sh
 GHOSTWATCH_EE_KEY=/path/to/service-account.json \
   python scripts/new_road_experiment.py run \

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "source_location_exclusions",
+  "reviewer_kind": "AI-assisted source audit",
+  "human_review_certified": false,
+  "recorded_at_utc": "2026-12-08T15:07:12.930273+00:00",
+  "projects": [
+    {
+      "category": "new_roads",
+      "contractId": "18O00014",
+      "review_status": "rejected",
+      "reason_code": "source_geolocation_city_mismatch",
+      "contract_named_city": "Las Pi\u00f1as",
+      "point_city": "Manila",
+      "point_suburb": "Port Area",
+      "latitude": 14.5943256,
+      "longitude": 120.9666368,
+      "source": "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=14.5943256&lon=120.9666368&zoom=14",
+      "source_file": "18O00014-location-check.json",
+      "source_sha256": "7c1a9dd3db9df683bc8c3ad9eee13a79d40809ed20f4d69a5935ba22841e814b",
+      "notes": "Excluded from this coordinate-based experiment because the frozen point resolves to Port Area, City of Manila, while the source contract describes the Alabang-Zapote diversion in Las Pi\u00f1as City. The imagery also shows a port/container scene. This is a source-location data-quality exclusion, not a finding of absent construction. Reinstate only with a separately documented corrected-source protocol; do not silently move the frozen point."
+    }
+  ]
+}
