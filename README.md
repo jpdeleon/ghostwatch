@@ -162,10 +162,19 @@ The frontend ([`web/`](web/)) is the same dashboard as the local tool, switched 
 The [bridge crossing experiment](docs/experiments/bridges.md) provides sample
 preparation, independent label and polygon review, dated Sentinel-2 measurements
 with NDWI, and held-out evaluation. The [new-road experiment](docs/experiments/new-roads.md)
-uses the same review and artifact-validation contracts. Both include frozen pending
-review samples; independent labels, live imagery runs and measured results remain
-pending. These workflows do not publish classifications or map tiers; bridges remain
-context on the live map. See [category expansion](docs/category-expansion.md) for scope.
+uses the same review and artifact-validation contracts. The frozen samples remain
+unchanged. The [real imagery review and pilot](data/reviews/2026-12-07/README.md)
+records 32 user-accepted AI proposals (21 roads, 11 bridges), one source-location
+exclusion and 217 unresolved projects. The expanded live road pilot detected none
+of three known built held-out roads; it does not support a broad release. These
+acceptances do not certify independent inspection or bridge geometry. Full-sample
+runs and scientific release decisions remain pending; production map data and
+thresholds are unchanged. See [category expansion](docs/category-expansion.md) for scope.
+
+Use the [imagery review guide](docs/experiments/imagery-review.md) for the optional
+`pip install -e '.[review]'` dependencies, local Wayback viewer, exact-point date
+searches and Earth Engine OAuth setup. Wayback retrieval also requires `curl` on PATH
+and does not require Google credentials.
 
 The [reviewed release workflow](docs/experiments/map-integration.md) links accepted
 experiment evidence to explicit release decisions, coordinated bake previews and
@@ -546,7 +555,8 @@ ghostwatch verify 14.5995 120.9842 \
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GHOSTWATCH_GEE_PROJECT` | `""` | Google Earth Engine project ID |
+| `GHOSTWATCH_GEE_PROJECT` | `""` | Google Earth Engine project ID; overrides the key/quota project in the shared experiment initializer |
+| `GHOSTWATCH_EE_KEY` | unset | Service-account JSON path for calibration, road/bridge experiments and the approved-road pilot; process environment only |
 | `GHOSTWATCH_NDBI_CHANGE_THRESHOLD` | `0.10` | Minimum NDBI delta for built-up detection |
 | `GHOSTWATCH_NDVI_CHANGE_THRESHOLD` | `0.15` | Minimum NDVI delta for vegetation change |
 | `GHOSTWATCH_BSI_CHANGE_THRESHOLD` | `0.10` | Minimum BSI delta for bare-soil signal |
@@ -554,6 +564,13 @@ ghostwatch verify 14.5995 120.9842 \
 | `GHOSTWATCH_SATELLITE_BUFFER_METERS` | `500` | Buffer radius around project coordinate |
 | `GHOSTWATCH_SATELLITE_CLOUD_THRESHOLD` | `20` | Maximum scene cloud cover percentage |
 | `GHOSTWATCH_DATA_DIR` | `data` | Root data directory |
+
+The shared calibration/experiment initializer uses `GHOSTWATCH_EE_KEY` when set,
+otherwise `~/Desktop/leaves-ph/.ee-key.json` if present, then saved Earth Engine OAuth
+credentials. It requires an enabled project from `GHOSTWATCH_GEE_PROJECT`, the key's
+`project_id` or OAuth's quota project, in that order; the placeholder
+`your-gee-project-id` is ignored. Credential and service failures propagate without
+switching identities. See the [authentication details](docs/experiments/imagery-review.md#earth-engine-for-the-subsequent-experiment-run).
 
 ---
 

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "kind": "assessment_release_readiness",
+  "publication_ready": false,
+  "reviewer": "jerome",
+  "as_of": "2026-12-09",
+  "frozen_project_count": 250,
+  "explicitly_approved_count": 32,
+  "pending_review_count": 217,
+  "paired_project_count": 33,
+  "approved_road_pilot": {
+    "measured_count": 21,
+    "classes": {
+      "no_change": 14,
+      "partial_construction": 6,
+      "insufficient_data": 1
+    },
+    "known_label_held_out_count": 3,
+    "release_artifact": false
+  },
+  "verified_bridge_geometry_count": 0,
+  "review_validation_failures": {
+    "new_roads": "Finish reviewing every sample row (approved or rejected)",
+    "bridges": "Finish reviewing every sample row (approved or rejected)"
+  },
+  "date_gate_reasons": {
+    "available": 227,
+    "before_collection_start": 17,
+    "after_window_not_mature": 6
+  },
+  "exclusions_recorded": 1,
+  "scientific_release_approval": "pending",
+  "blockers": [
+    "Complete independent reviews of every remaining frozen row; no rows were silently excluded.",
+    "Verify approved bridge crossing/approach geometry, crossing types and applicable widths.",
+    "Collect known-label held-out evidence before estimating detection or absence accuracy.",
+    "Complete the official experiment runs and a separate scientific release decision."
+  ],
+  "review_sheets": {
+    "new_roads": "data/reviews/2026-12-07/review-drafts/new_roads.csv",
+    "bridges": "data/reviews/2026-12-07/review-drafts/bridges.csv"
+  },
+  "review_sheet_sha256": {
+    "new_roads": "745105da70ed770d69b5bf2c4ea058124c64bdc92e237f40470f9d52123eed95",
+    "bridges": "a297026534f01cf5e0098e60adde3ebfa33c7830177d213e09fa2119570c31c1"
+  },
+  "road_pilot_sha256": "5ea8fdd1e6d2f47539c9486500214b5d226dd138fbfbf7a902731bbf3c6b7e08",
+  "updated_at_utc": "2026-12-08T15:34:38.597788+00:00",
+  "study_scope": "pilot_only",
+  "user_instruction": "Keep unresolved; pilot only",
+  "reference_gap_exclusions_adopted": false
+}

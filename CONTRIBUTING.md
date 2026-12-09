@@ -12,6 +12,11 @@ Thanks for your interest in GhostWatch.
   user-facing surface. Keep disclaimers on analytics output.
 - Match the existing code style. Python is 3.11+, `ruff` for lint/format; the
   frontend is TypeScript + Next.js.
+- Preserve historical review/pilot evidence and its recorded hashes. In particular,
+  do not reformat `data/reviews/**/executed-pilot.py`, rewrite measurements or replace
+  frozen packets/labels. Ruff excludes these executed source snapshots. Record new
+  runs in new directories instead. Preserve ignored original imagery separately;
+  tracked metadata and checksums alone cannot reproduce the original pixels.
 
 ## Development setup
 
@@ -19,6 +24,12 @@ Thanks for your interest in GhostWatch.
 pip install -e ".[dev]"        # Python library + CLI + tests
 cd web && npm install          # frontend
 ```
+
+For the local imagery-review viewer, install `pip install -e '.[review]'` and
+ensure `curl` is on PATH. See the [imagery review guide](docs/experiments/imagery-review.md)
+for retrieval, exports and credentials. The [current audit batch](data/reviews/2026-12-07/README.md)
+is pilot-only: accepted AI proposals do not certify independent inspection, bridge
+geometry or a scientific release; unresolved rows must remain visible.
 
 ## Before opening a PR
 

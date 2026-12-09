@@ -27,18 +27,38 @@ from ghostwatch.core.classifier import classify_change, is_ghost_project  # noqa
 PARQUET = "data/raw/dpwh/dpwh_projects.parquet"
 CHUNK = 150  # points per reduceRegions getInfo call
 AFTER_WINDOW = ("2024-01-01", "2025-12-31")  # latest clear imagery
+DEFAULT_EE_KEY = Path("~/Desktop/leaves-ph/.ee-key.json").expanduser()
 
 
 def init_gee():
+    """Use an explicit service key or the user's existing Earth Engine login.
+
+    An invalid explicit key or a service failure is an error, never an implicit
+    switch to another account/project. Placeholder repository settings are ignored.
+    """
     import ee
 
-    key = os.path.expanduser(os.environ.get("GHOSTWATCH_EE_KEY", "~/Desktop/leaves-ph/.ee-key.json"))
-    info = json.load(open(key))
-    creds = ee.ServiceAccountCredentials(info["client_email"], key)
-    try:
-        ee.Initialize(creds, project=info.get("project_id"))
-    except Exception:
-        ee.Initialize(creds)
+    from ghostwatch.config import get_settings
+
+    override = os.environ.get("GHOSTWATCH_EE_KEY")
+    key = Path(override).expanduser() if override else DEFAULT_EE_KEY
+    project = get_settings().gee_project.strip()
+    if project == "your-gee-project-id":
+        project = ""
+    if override or key.is_file():
+        with key.open() as handle:
+            info = json.load(handle)
+        creds = ee.ServiceAccountCredentials(info["client_email"], str(key))
+        project = project or info.get("project_id", "")
+    else:
+        creds = ee.data.get_persistent_credentials()
+        project = project or getattr(creds, "quota_project_id", None)
+    if not project:
+        raise ValueError(
+            "Set an Earth Engine-enabled project with `earthengine set_project PROJECT_ID` "
+            "or GHOSTWATCH_GEE_PROJECT before running imagery"
+        )
+    ee.Initialize(credentials=creds, project=project)
     return ee
 
 
@@ -53,10 +73,17 @@ def s2_composite(ee, start, end):
 
 
 def index_image(ee, comp):
-    nir, red, blue, swir = comp.select("B8"), comp.select("B4"), comp.select("B2"), comp.select("B11")
+    nir, red, blue, swir = (
+        comp.select("B8"),
+        comp.select("B4"),
+        comp.select("B2"),
+        comp.select("B11"),
+    )
     ndbi = swir.subtract(nir).divide(swir.add(nir)).rename("NDBI")
     ndvi = nir.subtract(red).divide(nir.add(red)).rename("NDVI")
-    bsi = swir.add(red).subtract(nir.add(blue)).divide(swir.add(red).add(nir).add(blue)).rename("BSI")
+    bsi = (
+        swir.add(red).subtract(nir.add(blue)).divide(swir.add(red).add(nir).add(blue)).rename("BSI")
+    )
     return ndbi.addBands(ndvi).addBands(bsi)
 
 
@@ -75,7 +102,10 @@ def make_reducer(ee, reducer: str):
 
 def reduce_points(ee, idx_img, rows, buffer_m, reducer_obj, suffix):
     feats = [
-        ee.Feature(ee.Geometry.Point([float(r.longitude), float(r.latitude)]).buffer(buffer_m), {"pid": str(r.contractId)})
+        ee.Feature(
+            ee.Geometry.Point([float(r.longitude), float(r.latitude)]).buffer(buffer_m),
+            {"pid": str(r.contractId)},
+        )
         for r in rows
     ]
     fc = ee.FeatureCollection(feats)
@@ -83,7 +113,11 @@ def reduce_points(ee, idx_img, rows, buffer_m, reducer_obj, suffix):
     res = {}
     for f in out["features"]:
         p = f["properties"]
-        res[p["pid"]] = {"ndbi": p.get("NDBI" + suffix), "ndvi": p.get("NDVI" + suffix), "bsi": p.get("BSI" + suffix)}
+        res[p["pid"]] = {
+            "ndbi": p.get("NDBI" + suffix),
+            "ndvi": p.get("NDVI" + suffix),
+            "bsi": p.get("BSI" + suffix),
+        }
     return res
 
 
@@ -127,9 +161,13 @@ def main():
 
     if args.sample and args.sample < len(sub):
         # stratify by region for representativeness
-        sub["_region"] = sub["location"].map(lambda d: (d or {}).get("region") if isinstance(d, dict) else None)
+        sub["_region"] = sub["location"].map(
+            lambda d: (d or {}).get("region") if isinstance(d, dict) else None
+        )
         sub = sub.groupby("_region", group_keys=False).apply(
-            lambda g: g.sample(min(len(g), max(1, args.sample * len(g) // len(sub))), random_state=42)
+            lambda g: g.sample(
+                min(len(g), max(1, args.sample * len(g) // len(sub))), random_state=42
+            )
         )
         print(f"[calib] sampled {len(sub)} stratified across regions")
 
@@ -139,7 +177,7 @@ def main():
 
     records = []
     for yr, grp in sub.groupby("infraYear"):
-        before = (f"{yr-1}-01-01", f"{yr}-06-30")
+        before = (f"{yr - 1}-01-01", f"{yr}-06-30")
         bcomp = index_image(ee, s2_composite(ee, *before))
         acomp = index_image(ee, s2_composite(ee, *AFTER_WINDOW))
         rows = list(grp.itertuples())
@@ -160,16 +198,33 @@ def main():
                 else:
                     nd = round(a["ndbi"] - b["ndbi"], 4)
                     vd = round(a["ndvi"] - b["ndvi"], 4)
-                    sd = round(a["bsi"] - b["bsi"], 4) if (b.get("bsi") is not None and a.get("bsi") is not None) else None
+                    sd = (
+                        round(a["bsi"] - b["bsi"], 4)
+                        if (b.get("bsi") is not None and a.get("bsi") is not None)
+                        else None
+                    )
                     cc, conf = classify_change(nd, vd, sd)
                     cls = cc.value
                     flagged, reason = is_ghost_project("completed", cc, conf)
-                records.append({
-                    "contractId": pid, "infraYear": int(r.infraYear), "budget": float(r.budget or 0),
-                    "ndbi_d": nd, "ndvi_d": vd, "bsi_d": sd, "change_class": cls,
-                    "confidence": conf, "flagged": flagged, "reason": reason,
-                })
-            print(f"[calib] yr={yr} processed {min(i+CHUNK,len(rows))}/{len(rows)} | total={len(records)}", flush=True)
+                records.append(
+                    {
+                        "contractId": pid,
+                        "infraYear": int(r.infraYear),
+                        "budget": float(r.budget or 0),
+                        "ndbi_d": nd,
+                        "ndvi_d": vd,
+                        "bsi_d": sd,
+                        "change_class": cls,
+                        "confidence": conf,
+                        "flagged": flagged,
+                        "reason": reason,
+                    }
+                )
+            print(
+                f"[calib] yr={yr} processed {min(i + CHUNK, len(rows))}/{len(rows)}"
+                f" | total={len(records)}",
+                flush=True,
+            )
         # checkpoint after each infraYear bucket so partial results are consumable
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(records).to_csv(args.out, index=False)
@@ -181,14 +236,20 @@ def main():
     print(f"\n[calib] wrote {len(out)} rows -> {args.out}")
     print("\n=== change_class distribution ===")
     print(out["change_class"].value_counts())
-    print(f"\n=== FLAG RATE: {out['flagged'].mean()*100:.1f}% ({int(out['flagged'].sum())}/{len(out)}) ===")
+    print(
+        f"\n=== FLAG RATE: {out['flagged'].mean() * 100:.1f}%"
+        f" ({int(out['flagged'].sum())}/{len(out)}) ==="
+    )
     print("\n=== flag reason ===")
     print(out["reason"].value_counts())
     assessable = out[out["change_class"] != "insufficient_data"]
     if len(assessable):
         print(f"\n=== assessable only (had imagery): {len(assessable)} ===")
-        print(f"flag rate among assessable: {assessable['flagged'].mean()*100:.1f}%")
-        print(f"flagged ₱ value: {out[out['flagged']]['budget'].sum()/1e9:.1f}B of {out['budget'].sum()/1e9:.1f}B")
+        print(f"flag rate among assessable: {assessable['flagged'].mean() * 100:.1f}%")
+        print(
+            f"flagged ₱ value: {out[out['flagged']]['budget'].sum() / 1e9:.1f}B"
+            f" of {out['budget'].sum() / 1e9:.1f}B"
+        )
 
 
 if __name__ == "__main__":

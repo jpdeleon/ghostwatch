@@ -4,8 +4,15 @@ Road and bridge experiments now have an opt-in release-to-map path. An experimen
 report cannot activate tiers: it remains `publication_ready: false`. A separate human
 release decision must link reproducible held-out evidence, record acceptance criteria,
 and approve the individual observations. No accepted real release is included here;
-independent labels, live runs and scientific release decisions are still pending.
-The committed public dataset and production thresholds are unchanged.
+full-sample independent reviews, official runs and scientific release decisions
+are still pending. The [real imagery review batch](../../data/reviews/2026-12-07/README.md)
+contains 32 user-accepted image-bound AI proposals and preliminary road measurements,
+with 217 projects unresolved and one source-location exclusion. These acceptances
+certify neither independent inspection nor bridge geometry. Both road pilot reports
+use `kind: approved_road_pilot` and `release_artifact: false`, and cannot substitute
+for the official experiment artifacts below. The expanded pilot detected 0/3 known
+built held-out roads, which does not support a broad release. The batch is pilot-only;
+the committed public dataset and production thresholds are unchanged.
 
 Without `--release`, the bake retains the existing flood-control mapping, bridge
 context and exclusion of Roads-only contracts. The map explains unassessed categories
