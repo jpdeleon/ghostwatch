@@ -1,12 +1,17 @@
 """Real-review preparation contracts; these fixtures never assert real construction."""
 
+import concurrent.futures
+import io
 import json
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
+from queue import Queue
+from threading import Barrier, Event
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import prepare_imagery_review as review  # noqa: E402
@@ -252,3 +257,174 @@ def test_compact_discovery_dates_are_replaced_only_by_in_window_exact_dates(
     else:
         with pytest.raises(ValueError, match="outside"):
             review.verify_capture(project(), candidate, tmp_path, "before")
+
+
+def test_concurrent_collectors_publish_complete_tiles_from_unique_files(tmp_path, monkeypatch):
+    pixels = io.BytesIO()
+    Image.new("RGB", (256, 256), "red").save(pixels, format="JPEG")
+    content = pixels.getvalue()
+    row = {**project(), "category": "bridges"}
+    item = {**record("2020-02-01"), "tile_template": "{level}/{row}/{col}", "attributes": {}}
+    x, y = review.pixel_point(row["longitude"], row["latitude"], item["zoom"])
+    left = int(x // 256) - 1 + int(x % 256 >= 128)
+    top = int(y // 256) - 1 + int(y % 256 >= 128)
+    first_url = f"18/{top}/{left}"
+    destination = tmp_path / "tiles" / "synthetic" / "18" / str(top) / f"{left}.jpg"
+    downloads = Barrier(2)
+    staged = Queue()
+    publish = [Event(), Event()]
+    published = Queue()
+    replace = Path.replace
+
+    def request(url):
+        if url == first_url:
+            downloads.wait(timeout=10)
+        return SimpleNamespace(content=content)
+
+    def replace_tile(source, target):
+        if target == destination:
+            ready = Event()
+            staged.put((source, ready))
+            assert ready.wait(timeout=10)
+            result = replace(source, target)
+            published.put(source)
+            return result
+        return replace(source, target)
+
+    monkeypatch.setattr(review, "request", request)
+    monkeypatch.setattr(Path, "replace", replace_tile)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(review.imagery, {**row, "contractId": str(i)}, item, "before", tmp_path)
+            for i in range(2)
+        ]
+        try:
+            pending = [staged.get(timeout=10), staged.get(timeout=10)]
+            publish = [ready for _, ready in pending]
+            assert pending[0][0] != pending[1][0]
+            assert not destination.exists()
+            for temporary, _ in pending:
+                assert temporary.parent == destination.parent
+                assert temporary.read_bytes() == content
+            publish[0].set()
+            published.get(timeout=10)
+            reader = review.imagery({**row, "contractId": "reader"}, item, "before", tmp_path)
+            assert destination.read_bytes() == content
+        finally:
+            for ready in publish:
+                ready.set()
+        results = [future.result(timeout=10) for future in futures]
+
+    def unexpected_request(url):
+        pytest.fail(f"Cached imagery requested again: {url}")
+
+    monkeypatch.setattr(review, "request", unexpected_request)
+    cached = review.imagery({**row, "contractId": "cached"}, item, "before", tmp_path)
+    assert all(result["image_sha256"] == cached["image_sha256"] for result in [*results, reader])
+    for result in [*results, reader, cached]:
+        assert len(result["tiles"]) == 4
+        for tile in result["tiles"]:
+            assert tile["sha256"] == review.digest(destination)
+        with Image.open(tmp_path / result["image"]) as image:
+            image.load()
+            assert image.size == (512, 512)
+    assert not list((tmp_path / "tiles").rglob("*.tmp"))
+
+
+def test_failed_tile_publication_cleans_up_temporary_file(tmp_path, monkeypatch):
+    pixels = io.BytesIO()
+    Image.new("RGB", (256, 256)).save(pixels, format="JPEG")
+    monkeypatch.setattr(review, "request", lambda url: SimpleNamespace(content=pixels.getvalue()))
+
+    def fail_replace(source, target):
+        raise OSError("publication failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    item = {**record("2020-02-01"), "tile_template": "{level}/{row}/{col}", "attributes": {}}
+    with pytest.raises(OSError, match="publication failed"):
+        review.imagery(project(), item, "before", tmp_path)
+    assert not list((tmp_path / "tiles").rglob("*.tmp"))
+    assert not list((tmp_path / "tiles").rglob("*.jpg"))
+
+
+@pytest.mark.parametrize("existing_index", [False, True])
+def test_compact_search_persists_canonical_index_for_reuse(tmp_path, monkeypatch, existing_index):
+    (tmp_path / "waybackconfig.json").write_text("{}")
+    item = {
+        "release_id": "synthetic",
+        "archive_date": "2025-01-01",
+        "metadataLayerUrl": "https://example.invalid",
+        "itemURL": "https://example.invalid/{level}/{row}/{col}",
+    }
+    detailed = {**record("2020-02-01"), "discovery_only": False}
+    if existing_index:
+        review.write_json(
+            tmp_path / "metadata-index.json",
+            {
+                "observations": {"new_roads/synthetic": [detailed]},
+                "failures": [{"error_type": "previous_failure"}],
+                "queried_releases": [{"release_id": "synthetic", "zoom": 18}],
+            },
+        )
+    monkeypatch.setattr(review, "samples", lambda: [project()])
+    monkeypatch.setattr(review, "releases", lambda catalog: [item])
+    monkeypatch.setattr(
+        review,
+        "query_metadata",
+        lambda *args: {
+            "features": [
+                {
+                    "properties": {"SRC_DATE": 20200201},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[120, 13], [122, 13], [122, 15], [120, 15], [120, 13]]],
+                    },
+                }
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare_imagery_review",
+            "--out",
+            str(tmp_path),
+            "--compact",
+            "--metadata-only",
+            "--zoom",
+            "18",
+        ],
+    )
+    review.main()
+    canonical = json.loads((tmp_path / "metadata-index.json").read_text())
+    compact = json.loads((tmp_path / "metadata-index.compact.json").read_text())
+    assert len(compact["observations"]["new_roads/synthetic"]) == 1
+    assert compact["observations"]["new_roads/synthetic"][0]["discovery_only"] is True
+    if existing_index:
+        assert canonical["mode"] == "combined"
+        assert canonical["observations"]["new_roads/synthetic"] == [detailed]
+        assert canonical["failures"] == [{"error_type": "previous_failure"}]
+        assert len(canonical["queried_releases"]) == 2
+    else:
+        assert canonical == compact
+
+    def unexpected_collection(*args):
+        pytest.fail("Index reuse attempted another metadata collection")
+
+    consumed = []
+    rendered = []
+
+    def make_packet(rows, index, out, zooms, workers, pairs_only):
+        consumed.append(index)
+        return {"projects": []}
+
+    monkeypatch.setattr(review, "collect_metadata", unexpected_collection)
+    monkeypatch.setattr(review, "make_packet", make_packet)
+    monkeypatch.setattr(review, "render_packet", lambda packet, out: rendered.append(packet))
+    monkeypatch.setattr(
+        sys, "argv", ["prepare_imagery_review", "--out", str(tmp_path), "--reuse-index"]
+    )
+    review.main()
+    assert consumed == [canonical]
+    assert rendered == [{"projects": []}]

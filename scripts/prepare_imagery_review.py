@@ -16,6 +16,7 @@ import re
 import subprocess
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import requests
 from experiment_common import digest, read_csv
@@ -548,7 +549,15 @@ def imagery(row: dict, record: dict, name: str, out: Path) -> dict:
                 if image.size != (256, 256):
                     raise ValueError("Unexpected imagery tile size")
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(response.content)
+                temporary = None
+                try:
+                    with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as stream:
+                        temporary = Path(stream.name)
+                        stream.write(response.content)
+                    temporary.replace(path)
+                finally:
+                    if temporary is not None:
+                        temporary.unlink(missing_ok=True)
             with Image.open(path) as image:
                 mosaic.paste(image.convert("RGB"), ((tile_x - left) * 256, (tile_y - top) * 256))
             tiles.append({"url": url, "sha256": digest(path)})
@@ -873,6 +882,7 @@ def main() -> None:
         index["queried_releases"] = list(unique.values())
         index["release_count"] = len({v["release_id"] for v in queries})
         index["mode"] = "combined"
+    if not args.reuse_index:
         write_json(out / "metadata-index.json", index)
     if not args.metadata_only:
         packet = make_packet(rows, index, out, zooms, args.workers, args.pairs_only)
