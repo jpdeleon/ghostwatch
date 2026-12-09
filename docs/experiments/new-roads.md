@@ -9,8 +9,12 @@ markers, production thresholds or public data change in this PR.
 `data/experiments/new_roads/sample.csv` contains 150 region-balanced candidates from
 the conservative new-road shortlist, selected with seed 42. Its adjacent manifest
 records the source parquet checksum, IDs and a frozen 70/30 tuning/evaluation split.
-Every label is initially blank and every review status is pending. There are no
-measured detection results yet.
+Every label in this immutable input template is blank and every review status is
+pending. Subsequent acceptances are recorded separately in the
+[real imagery review batch](../../data/reviews/2026-12-07/README.md). Its expanded
+21-road pilot detected none of three known built held-out roads. These are preliminary
+measurements on user-accepted AI proposals, not certified independent inspection or
+a completed full-sample evaluation. The batch remains pilot-only.
 
 Recreate a separate sample from the recorded local parquet snapshot:
 
@@ -115,9 +119,17 @@ as a national detection estimate. Reports always set `publication_ready` to fals
 
 ## Completion and next decision
 
-The code and unlabelled sample are provided. Independent labels, the live imagery
-run, measured results and a decision about road tiers remain pending. Publish the
-held-out report and assess its uncertainty before proposing a production release.
+The code and frozen unlabelled sample are provided. The
+[expanded road pilot](../../data/reviews/2026-12-07/road-pilot-2026-12-09/README.md)
+measured 21 accepted roads: 14 raw `no_change`, six `partial_construction` and one
+abstention. Of five held-out roads, three are labelled `built` and two `cannot_tell`;
+none of the built roads produced `construction_detected`. No accepted `not_visible`
+examples exist, so absence accuracy is unmeasured. These results do not support a
+broad road release or turn raw `no_change` into evidence of absent construction.
+Full-sample independent reviews, the official imagery run/evaluation and a scientific
+release decision remain pending. Across roads and bridges, 217 projects remain
+unresolved; missing imagery has not been adopted as a blanket exclusion. Publish
+the completed held-out report and assess its uncertainty before proposing a release.
 Do not enable colored road tiers based on this workflow's existence or a raw flag
 rate. The [reviewed release workflow](map-integration.md) now defines the separate
 release contract, scientific acceptance decision, per-project review, coordinated

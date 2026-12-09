@@ -5,7 +5,11 @@ explores whether completed new bridges can be assessed with Sentinel-2 using cro
 and approach geometry. The executable workflow and pending review sample are described
 in the [bridge experiment](experiments/bridges.md). The
 [reviewed release workflow](experiments/map-integration.md) implements the separate approval, map preview, promotion and rollback path; no measured bridge
-results or approved real releases are available yet.
+results or approved real releases are available yet. The
+[real imagery review batch](../data/reviews/2026-12-07/README.md) records 11 user-accepted
+image-bound bridge AI proposals. Their acceptance does not certify independent
+inspection, crossing/approach geometry, crossing types or applicable widths; bridge
+measurements remain blocked on those inputs. The batch is pilot-only.
 
 ## Why a separate experiment is needed
 

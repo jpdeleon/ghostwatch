@@ -6,7 +6,8 @@ viewer, acquisition metadata, original downloaded tiles, checksummed mosaics and
 availability CSV. It does not produce classifier predictions, human approvals or
 assessment releases. Missing imagery never establishes absence.
 
-Install the optional review dependencies from the repository root:
+Install the optional review dependencies from the repository root. Retrieval also
+requires `curl` on PATH; the collector invokes it for bounded network requests:
 
 ```sh
 python -m pip install -e '.[review]'
@@ -24,7 +25,15 @@ successful chunks of incomplete requests, without fetching additional metadata.
 Use `--retry-incomplete` to retry failed metadata chunks while preserving completed
 cached requests. Without this flag partial cached requests remain partial on reuse.
 Use a separate output directory for a fresh search. `--reuse-index --pairs-only` fetches complete candidate pairs
-from the saved index without repeating the archive search.
+from the saved index without repeating the archive search. `--reuse-index` requires
+an existing `metadata-index.json`; `--render-only` requires an existing `packet.json`
+and its downloaded images. `--retry-incomplete` cannot be combined with
+`--cached-only`, `--reuse-index` or `--render-only`. `--metadata-only` produces no
+packet/viewer, so collect a packet before using the point-search helper.
+
+Zoom defaults to 18 and 17; repeat `--zoom` to select levels 15–19. A pair uses the
+same zoom for both phases, preferring a complete pair over a higher-zoom single
+image. `--workers` accepts 1–8 workers (default 4).
 
 `--compact` uses generalized footprint polygons for candidate discovery and retains
 the existing detailed-search observations. Compact footprints are expanded by a
@@ -36,13 +45,18 @@ are never generalized. This mode uses ArcGIS's documented
 [query geometry and generalization parameters](https://developers.arcgis.com/rest/services-reference/enterprise/query-map-service-layer/).
 
 Previously approved pairs are reused only when their sample metadata and image
-hashes still match the recorded user decision and downloaded pixels. A broader
+hashes still match the recorded user decision and downloaded pixels. Keep
+`user-decisions.json` alongside `packet.json` in the output directory to enable
+this preservation; a decision stored only in the tracked audit directory is not
+automatically discovered. A broader
 search therefore preserves the evidence underlying existing approvals. New pairs
 remain separate review proposals.
 
 When footprint geometry is unreliable, `scripts/search_imagery_points.py --out
-tmp/imagery-review --workers 6` queries the exact coordinates near each missing
-phase's window end. It checks the nearest prior and subsequent archive publications,
+tmp/imagery-review --workers 6` queries the exact coordinates of projects without
+a complete pair near each phase's window end. It requires `packet.json`,
+`waybackconfig.json` and `metadata-index.json` from that output directory, queries
+zoom 18, and accepts 1–8 workers (default 6). It checks the nearest prior and subsequent archive publications,
 caches acquisition metadata and adds real capture dates to the index. It does not
 claim exhaustive historical availability. Run the image collector again with
 `--reuse-index --pairs-only` afterward. Actual point acquisitions take precedence
@@ -86,6 +100,16 @@ An explicit user approval can be recorded separately in `user-decisions.json`,
 with the exact image hashes, accepted labels and proposal text. The local one-time
 approval action applies only matching records. It does not supply a missing reviewer
 name, certify independent inspection, verify geometry or approve a scientific release.
+After rendering, open `index.html#apply-ai-proposals-ACTION_ID` to apply matching
+proposals once, choosing a unique action ID. For recorded approvals, use
+`index.html#approve-recorded-DECISION_ID`, with the exact `decision_id` from
+`user-decisions.json`. The approval action requires both a matching AI proposal
+(label and exact notes) and matching image hashes. An optional `action_scope` list
+limits it to the listed category/contract IDs. Each action is applied once per
+browser storage state and URL hash, then the hash is removed. Reopening the same
+action URL preserves subsequent edits. Record explicit authorization before using
+an approval action; ordinary proposal prefill leaves eligibility pending.
+
 Optional `proposed_pixel_geometry` contains canvas vertices for `crossing`,
 `approach_a` and `approach_b`; loading it never verifies the geometry.
 Regenerate the viewer after adding proposals:
@@ -118,10 +142,15 @@ python -c "import ee; ee.Initialize(project='YOUR_PROJECT_ID'); print(ee.Number(
 
 The test should print `1`. Set `GHOSTWATCH_GEE_PROJECT=YOUR_PROJECT_ID` in `.env`
 or the process environment to select the project in GhostWatch. The shared
-initializer uses an explicit `GHOSTWATCH_EE_KEY` service-account key if supplied;
-otherwise it uses the legacy local key if present, then the saved Earth Engine
-OAuth credentials. An invalid explicit key or service failure does not silently
-switch identities. No API key is needed for local OAuth. See Google's
+initializer in `calibrate_classifier.py`, shared by the road/bridge experiment
+runners and the approved-road pilot, uses an explicit `GHOSTWATCH_EE_KEY`
+service-account key if supplied in the process environment (not merely `.env`).
+Otherwise it uses `~/Desktop/leaves-ph/.ee-key.json` if present, then the saved
+Earth Engine OAuth credentials. A non-placeholder `GHOSTWATCH_GEE_PROJECT` takes
+precedence over the key's `project_id` or OAuth credentials' `quota_project_id`.
+The placeholder `your-gee-project-id` is ignored; a missing project raises an error.
+An invalid explicit or legacy key, or a service failure, does not silently switch
+identities. No API key is needed for local OAuth. See Google's
 [authentication guide](https://developers.google.com/earth-engine/guides/auth).
 
 ## Preliminary measurements while the full sample is incomplete
@@ -129,14 +158,20 @@ switch identities. No API key is needed for local OAuth. See Google's
 `scripts/approved_road_pilot.py` can measure roads whose exact images and proposed
 labels were explicitly accepted by a named user. It validates frozen IDs, source
 checksums and approval-to-image bindings before calling the existing Sentinel-2
-road method with unchanged default parameters. It preserves the tuning/evaluation
-split and checkpoints finished results on service errors.
+road method with a fixed 500 m buffer and mean reducer. Thresholds come from
+GhostWatch settings (`GHOSTWATCH_NDBI_CHANGE_THRESHOLD`,
+`GHOSTWATCH_NDVI_CHANGE_THRESHOLD`, `GHOSTWATCH_BSI_CHANGE_THRESHOLD`); the committed
+pilots used unchanged defaults. It preserves the tuning/evaluation split and
+checkpoints finished measurements to `measurements.partial.csv`. Measurement-loop
+failures also write `failure.json`; initialization failures occur before those
+files are written. A failed output directory cannot be resumed or overwritten;
+use a new directory for a fresh run.
 
 ```sh
 python scripts/approved_road_pilot.py \
   --decision data/reviews/2026-12-07/user-decisions.json \
   --packet tmp/imagery-review-2026-12-07/packet.json \
-  --as-of 2026-12-08 --out tmp/approved-road-pilot
+  --as-of 2026-12-09 --out tmp/approved-road-pilot
 ```
 
 The output directory must be unused. The report is `pilot.json`, with kind
@@ -146,3 +181,33 @@ validator. It does not fabricate reviews of pending rows or verified bridge
 geometry. Held-out descriptive rates remain null where known-label denominators
 are zero. Preserve accepted labels before predictions, keep future review proposals
 blind to classifier output, and do not use held-out predictions to choose parameters.
+
+`--parquet` defaults to `data/raw/dpwh/dpwh_projects.parquet` under the repository
+root and must match the frozen manifest. `--as-of` defaults to today and rejects
+future dates. The packet must have matching frozen sample/manifest hashes and
+accepted image bytes under its own directory; metadata alone is insufficient.
+The pilot writes `accepted-labels.json` and `user-decision.json` before imagery
+initialization, and `measurements.csv` plus `pilot.json` on success. The report
+records parameters, input/output hashes and code hashes. The script does not copy
+the source packet or executed script into the output: retain those exact inputs
+separately to preserve the run's provenance.
+
+## Committed pilot-only evidence
+
+The [2026-12-07 review batch](../../data/reviews/2026-12-07/README.md) retains 33 dated
+pairs and 32 user-accepted AI proposals (21 roads and 11 bridges), with one wrong-city
+source-point exclusion and 217 unresolved projects. Reference-gap exclusions remain
+unadopted. Acceptance does not certify independent inspection or bridge geometry.
+The [initial 12-road pilot](../../data/reviews/2026-12-07/road-pilot-2026-12-08/README.md)
+has no known-label held-out examples. The
+[expanded 21-road pilot](../../data/reviews/2026-12-07/road-pilot-2026-12-09/README.md)
+detected 0/3 known built held-out roads and provides no absence-accuracy estimate.
+Neither supports a broad release; production map data and thresholds are unchanged.
+
+Historical `measurements.csv`, labels, decisions, `source-packet.json` and
+`executed-pilot.py` are immutable hash-pinned evidence. Do not reformat the executed
+source or rewrite a measured bundle to match current scripts; create a new bundle
+for a new run. Ruff excludes the archived executed scripts. Original pixels, raw
+queries and tiles remain in ignored `tmp/imagery-review-2026-12-07/`, while compact
+metadata, URLs and hashes are tracked. Preserve that ignored directory separately;
+rerunning retrieval is not a substitute for retaining the exact approved pixels.
