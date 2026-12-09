@@ -22,8 +22,18 @@ def accepted_roads(decision: dict, packet: dict, rows: list[dict], packet_dir: P
         raise ValueError("Need an explicit recorded user decision")
     if not str(decision.get("reviewer_name") or "").strip():
         raise ValueError("A named reviewer is required")
+    for category in {p["category"] for p in rows}:
+        sample = ROOT / "data/experiments" / category / "sample.csv"
+        expected = {
+            "sample_sha256": digest(sample),
+            "manifest_sha256": digest(sample.with_suffix(".manifest.json")),
+        }
+        if packet.get("frozen_samples", {}).get(category) != expected:
+            raise ValueError("Packet frozen sample or manifest checksum differs")
     frozen = {(p["category"], p["contractId"]): p for p in rows}
     imagery = {(p["category"], p["contractId"]): p for p in packet["projects"]}
+    if len(imagery) != len(packet["projects"]):
+        raise ValueError("Duplicate packet project ID")
     seen, selected = set(), []
     for record in decision["projects"]:
         key = (record["category"], record["contractId"])
@@ -34,7 +44,14 @@ def accepted_roads(decision: dict, packet: dict, rows: list[dict], packet_dir: P
             continue
         if record["eligibility_status"] != "approved" or record["label"] not in LABELS:
             raise ValueError("Road approval is incomplete")
-        pair = imagery[key]["imagery"]
+        project = imagery.get(key)
+        if (
+            project is None
+            or project.get("sample") != frozen[key]
+            or project.get("split") != frozen[key]["split"]
+        ):
+            raise ValueError("Packet project differs from the frozen sample")
+        pair = project["imagery"]
         if not pair["within_windows"]:
             raise ValueError("Accepted road has no verified independent image pair")
         sha = "|".join(pair[name]["image_sha256"] for name in ["before", "after"])
