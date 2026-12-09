@@ -28,7 +28,7 @@ Repository = "https://github.com/xmpuspus/ghostwatch"
 
 [project.optional-dependencies]
 review = [
-    "pillow>=10",
+    "pillow>=10.1",
     "requests>=2.31",
 ]
 web = [
@@ -39,7 +39,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
     "httpx>=0.27",
-    "pillow>=10",
+    "pillow>=10.1",
 ]
 
 [project.scripts]
