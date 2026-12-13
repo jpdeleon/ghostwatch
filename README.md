@@ -6,6 +6,27 @@
 
 Satellite verification of public infrastructure: see whether it was built, from space.
 
+### About this fork
+
+This fork of [xmpuspus/ghostwatch](https://github.com/xmpuspus/ghostwatch) includes
+new DPWH data published by [BetterGov.ph](https://bettergov.ph): the local snapshot
+contains **267,292 contracts**. Refresh it with `python scripts/fetch_bettergov.py`;
+the downloader verifies BetterGov's published SHA-256 before converting its schema.
+The existing snapshot's original download date is not recorded; its checksum is in
+[the category analysis](docs/category-expansion.md).
+
+Infrastructure classification uses BetterGov's `componentCategories`, including
+combined work types, rather than treating budget-program labels as infrastructure.
+The fork's `/map` includes flood control, bridges, roads, buildings and facilities,
+water provision and storage, and septage/sewerage plants. Additional classes load
+on selection and show project locations, contract details and historical imagery
+as **not assessed**. Flood-control satellite tiers remain separate; road and bridge
+tiers require [reviewed evidence releases](docs/experiments/map-integration.md).
+Source categories do not imply satellite verification.
+
+The live-site description and screenshots below describe upstream Tulay Pinoy;
+this fork's generated dataset and category coverage differ.
+
 GhostWatch is an open-source tool. Point it at a government's infrastructure records and it cross-references each project against free Sentinel-2 satellite imagery, computing before/after spectral change to look for visible construction. It ships as a Python pipeline, a FastAPI backend, and a Next.js dashboard you can clone and run locally against the full 248,220-project Philippine DPWH dataset (PHP 6.38 trillion in contracts, 214,747 geolocated sites).
 
 **Live: [tulaypinoy.ph](https://tulaypinoy.ph)** is a fully static build of this tool, deployed on Vercel with no backend, that maps where construction is visible from space and where it is not. It leads with flood control: the category at the centre of the Philippines' 2025 infrastructure-spending review, and the footprint 10m imagery can actually resolve. Every completed flood-control project is run through Sentinel-2 change detection. Where a finished project shows no construction signal it is marked no construction visible (480 sites, PHP 20.2 billion), shown in red next to the projects where construction is confirmed from space (549) and the wider DPWH record (46,034 projects mapped). Bridges are mapped alongside as context. A site with no visible construction is a prompt to look, never an accusation. The Python pipeline bakes the real record into static JSON the site reads off the edge.
@@ -20,6 +41,10 @@ GhostWatch is an open-source tool. Point it at a government's infrastructure rec
 
 At 10-meter resolution, free optical satellite picks up construction on large footprints (cleared ground, new built-up) but cannot resolve thin or small structures. As a plain built-or-not test it reads absent far too often: run as a binary check on completed flood-control projects, it returns no signal on two-thirds to four-fifths of them, because most flood-control work (concrete on an already-bare riverbank) barely moves the built-up index. So the map does not use that raw call. Every assessed flood-control project gets a continuous absence score, and only the strongest tail (completed projects where the built-up index actually held flat or fell) is shown in red as no construction visible: 480 of 21,356 assessed flood-control projects, about 2 percent, a deliberately conservative cut. The opposite tail, 549 projects showing clear new clearing and built-up, is marked construction visible; the rest is partial or inconclusive. No construction visible is a prompt to look, not a verdict: many of these sites were genuinely built but sit below what 10m can resolve, which is why every project also opens an on-demand historical before/after from the Esri World Imagery Wayback archive (2014 to today) to inspect by eye.
 
+One more limit, and we measured it. The case gallery re-measures every site it shows. A second code path reads the same archive at the same 10m scale, over the same 500m circle and the same windows. On 42 completed flood-control sites the two passes picked the same tier 13 times. They agreed on the coarser question, whether any construction signal appeared at all, 24 times. The median gap between their built-up index deltas was 0.12, which covers three quarters of the 0.16 band the whole absence score spans.
+
+So on a single site the tier is not a measurement but a reading, and a second careful pass can move it. Every case shows its own before and after image. The map states no verdict. A gallery card prints both tiers whenever they disagree. Read the aggregate as the finding, and any one marker as a place to go and look.
+
 ### Screenshots
 
 | Interactive Map | Analytics Dashboard |
@@ -30,7 +55,11 @@ At 10-meter resolution, free optical satellite picks up construction on large fo
 |:---:|:---:|
 | ![Verify](docs/screenshots/verify.png) | ![Methodology](docs/screenshots/methodology.png) |
 
-<p align="center"><em>A remote-sensing instrument console: completed DPWH projects on a satellite basemap with no-construction-visible sites in red, presence and budget analytics, before/after spectral comparison, and the full methodology.</em></p>
+| The Nine Revoked Firms | The August 2026 Flood Districts |
+|:---:|:---:|
+| ![Contractors](docs/screenshots/contractors.png) | ![Floods](docs/screenshots/floods.png) |
+
+<p align="center"><em>A remote-sensing instrument console: completed DPWH projects on a satellite basemap with no-construction-visible sites in red, presence and budget analytics, before/after spectral comparison, the full methodology, and the two accountability surfaces.</em></p>
 
 ---
 
@@ -61,11 +90,29 @@ flowchart LR
 ```
 
 1. Load project records via a country adapter (Philippines, CSV generic, or custom)
-2. Collect Sentinel-2 cloud-masked composites for the before and after periods via Google Earth Engine
+2. Collect Sentinel-2 composites for the before and after periods via Google Earth Engine (scene-level cloud filter + per-pixel SCL cloud/shadow mask, median composite)
 3. Compute NDBI, NDVI, and BSI from Sentinel-2 band reflectances
 4. Calculate change metrics: `after_index − before_index` for each band
 5. Classify the site: CONSTRUCTION_DETECTED, VEGETATION_CLEARED, PARTIAL_CONSTRUCTION, NO_CHANGE, or INSUFFICIENT_DATA
 6. Flag for review: projects with `status=completed` + `NO_CHANGE` + confidence ≥ 0.70
+
+---
+
+## Contractors: the nine PCAB-revoked firms (`/contractors`)
+
+On 1 September 2025, under Resolution 075 s. 2025, the Philippine Contractors Accreditation Board revoked the contractor licences of nine firms named at a Senate blue ribbon hearing. Those firms are still in the DPWH transparency record, holding 4,253 contracts worth PHP 199.4 billion. The `/contractors` surface puts the portfolio next to the satellite read at every completed flood-control site those firms built.
+
+The join runs on the PCAB registration number inside the DPWH contractor string. It never uses the firm name, and never the record's own `[REVOKED]` marker. Two reasons. A registration number survives a rename and credits both partners in a joint venture. And the marker is a **current** registry status, stamped backward onto historical rows. DPWH applies it unevenly. Elite (49128) and YPR (45002) carry no marker, although PCAB revoked both.
+
+The page leads not with the count but with the comparison. Across their assessed flood-control sites these nine firms show no construction at 1.65 percent, against 2.25 percent for every assessed site in the country. Construction is visible at 3.31 percent of theirs against 2.57 percent nationally. On this measure the satellite record for these firms is no worse than the national picture, and the counts are not evidence against them. Publishing the count without that sentence would be the accusation this project exists to avoid.
+
+A revoked licence is an administrative act about a firm. It is not a finding about any project on the page, and the page says so in its own words before it lists anything.
+
+## Floods: what was built where the water went (`/floods`)
+
+PAGASA put the southwest monsoon over Ilocos, Cagayan Valley, Abra, Benguet and Zambales from 6 to 13 August 2026. PhilSA mapped the flood extent from Sentinel-1 radar. The `/floods` surface lists the 25 DPWH engineering districts inside that area. For each one it shows what the satellite sees at every completed flood-control site. A district only appears when a cited source names its province, so provinces that merely share a region with Abra stay off the page.
+
+The overlap is geographic, and the page refuses the stronger reading out loud. Engineers build flood control to a return-period standard. A 200 mm day beats most of it by design, and a dike moves water downstream on purpose. So a flood near a completed project proves nothing about that project. These reads answer whether construction is visible, never whether it worked.
 
 ---
 
@@ -97,13 +144,12 @@ earthengine authenticate
 ## Quick Start
 
 ```bash
-# 1. Download 248K Philippine DPWH projects
-ghostwatch fetch --adapter philippines --output data/raw
+# 1. Download 248K Philippine DPWH projects (pinned dataset revision, checksum-verified)
+ghostwatch fetch --adapter philippines
 
 # Downloading DPWH dataset from HuggingFace...
-# Downloaded 47.3 MB to data/raw/dpwh_projects.parquet
-# Parsed 248,220 records, skipped 18
-# 214,747 records with coordinates (86.5%)
+# Downloaded 23.2 MB to data/raw/dpwh/dpwh_projects.parquet
+# Checksum verified (5b411cf3f112…)
 
 # 2. Verify a single project location
 ghostwatch verify 14.5995 120.9842 \
@@ -145,15 +191,22 @@ GHOSTWATCH_EE_KEY=/path/to/ee-key.json python3 scripts/calibrate_classifier.py \
     --category "flood control and drainage" --out data/classified/flood_control.csv
 
 # 2. Bake the static dataset (real DPWH parquet + classification -> static JSON).
-python3 scripts/bake_projects.py --classification data/classified/flood_control.csv
-#   -> web/public/data/{projects,overview,charts}.json  (+ manifest)
+#    The committed classification lives at data/classification/flood_control.csv
+#    (the default), so a plain run reproduces the live site's data.
+python3 scripts/bake_projects.py
+#   -> web/public/data/{highlights,context,overview,charts}.json  (+ manifest)
 
-# 3. Build the static export and deploy.
+# 3. Validate the bake (same gate CI runs before any deploy).
+python3 scripts/validate_data.py
+
+# 4. Build the static export and deploy.
 cd web && npm run build    # output: 'export' -> web/out/
 vercel deploy --prod       # or push to main (git auto-deploy, rootDir=web)
 ```
 
 The frontend ([`web/`](web/)) is the same dashboard as the local tool, switched to `output: 'export'` and reading `/data/*` instead of the API. `web/vercel.json` adds the security headers and edge caching. No mock data is used anywhere: every published number is recomputed from the DPWH parquet, and every marker comes from real Sentinel-2 change-detection. A site with no visible construction is a prompt to look, never an accusation. See [`scripts/calibrate_classifier.py`](scripts/calibrate_classifier.py) and [`scripts/bake_projects.py`](scripts/bake_projects.py).
+
+The baked files are public and documented: [`docs/DATA.md`](docs/DATA.md) is the data dictionary, with `curl` commands to pull every dataset the site renders and a per-file sha256 manifest to verify downloads. Any project deep-links as `https://tulaypinoy.ph/map?id=<contractId>`.
 
 ---
 
@@ -219,10 +272,10 @@ ghostwatch fetch --adapter philippines --output data/raw
 ### Launch the full web dashboard
 
 ```bash
-# Terminal 1 — API
+# Terminal 1: API
 ghostwatch serve --host 0.0.0.0 --port 8000
 
-# Terminal 2 — Frontend
+# Terminal 2: Frontend
 cd web && npm run dev
 # Open http://localhost:3000
 ```
@@ -238,22 +291,23 @@ docker-compose up
 ### Regional analysis via Python API
 
 ```python
-import pandas as pd
+from pathlib import Path
 from ghostwatch.adapters.philippines import PhilippinesAdapter
 
 adapter = PhilippinesAdapter()
-df = adapter.parse("data/raw/dpwh_projects.parquet")
+df = adapter.parse(Path("data/raw/dpwh/dpwh_projects.parquet"))
 
-# Projects flagged for review, grouped by region
-flagged = df[df["flagged_for_review"] == True]
+# Completed projects grouped by region (satellite flags come from the
+# verification pipeline, not the raw record, see scripts/calibrate_classifier.py)
+completed = df[df["status"] == "completed"]
 
 by_region = (
-    flagged.groupby("region")
+    completed.groupby("region")
     .agg(
-        flagged_count=("project_id", "count"),
-        flagged_budget=("contract_amount", "sum"),
+        completed_count=("project_id", "count"),
+        completed_budget=("contract_amount", "sum"),
     )
-    .sort_values("flagged_count", ascending=False)
+    .sort_values("completed_count", ascending=False)
 )
 print(by_region.head(5))
 ```
@@ -276,13 +330,13 @@ GhostWatch ships a Next.js 14 frontend with five views, all dark-themed.
 
 ## Satellite Methodology
 
-GhostWatch uses Sentinel-2 Level-2A (surface reflectance) composites via Google Earth Engine. Each composite is the median of all cloud-free acquisitions within a 90-day window, filtered to scenes with less than 20% cloud cover. A 500-meter buffer is the library default applied around each project coordinate before computing band statistics; the live tulaypinoy.ph deploy uses a tighter 100-meter buffer.
+GhostWatch uses Sentinel-2 Level-2A (surface reflectance) composites via Google Earth Engine. Each composite is the median of acquisitions within a 90-day window, filtered to scenes with less than 20% cloud cover, with per-pixel cloud-shadow/cloud/cirrus masking from the Scene Classification Layer applied on top (`GHOSTWATCH_SATELLITE_SCL_MASK`, on by default; the currently-published tulaypinoy.ph dataset was computed with scene-level filtering and the median composite). A 500-meter buffer is the library default applied around each project coordinate before computing band statistics; the live tulaypinoy.ph deploy uses a tighter 100-meter buffer.
 
 ### Spectral indices
 
 | Index | Formula | What it measures |
 |-------|---------|-----------------|
-| **NDBI** | `(SWIR − NIR) / (SWIR + NIR)` | Impervious surfaces — concrete, asphalt, roofing. Increases when built-up area expands. |
+| **NDBI** | `(SWIR − NIR) / (SWIR + NIR)` | Impervious surfaces: concrete, asphalt, roofing. Increases when built-up area expands. |
 | **NDVI** | `(NIR − Red) / (NIR + Red)` | Vegetation density. Decreases when land is cleared or paved. |
 | **BSI** | `((SWIR + Red) − (NIR + Blue)) / ((SWIR + Red) + (NIR + Blue))` | Exposed bare earth. Elevated during site clearing and excavation. |
 
@@ -315,7 +369,7 @@ The confidence threshold for `no_change` flags defaults to 0.70. This intentiona
 | Capability | GhostWatch | Manual audit | OpenStreetMap | EODAG / GEE community |
 |---|---|---|---|---|
 | Scale | 248K projects automated | < 1% by hand | Community-mapped, incomplete | Generic data access, no analysis |
-| Cost per site | Near-zero (GEE free tier) | $500–$5,000 | Volunteer hours | API cost only |
+| Cost per site | Near-zero (GEE free tier) | $500 to $5,000 | Volunteer hours | API cost only |
 | Satellite analysis | Built-in (NDBI, NDVI, BSI) | Field inspection | None | Bring your own |
 | Before/after comparison | Automated 90-day composites | Manual photography | None | Manual |
 | Philippines DPWH (248K) | Pre-built adapter | Spreadsheet import | Partial | None |
@@ -347,7 +401,7 @@ Download project data using a country adapter.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--adapter` | str | `philippines` | Data adapter (`philippines`, `csv`) |
+| `--adapter` | str | `philippines` | Data adapter (`philippines`; bring-your-own CSV via the Python `CSVAdapter`, see below) |
 | `--output` | path | `data/raw` | Directory to write downloaded data |
 
 ### `ghostwatch serve`
@@ -567,9 +621,9 @@ ghostwatch/
 │   ├── config.py                # Pydantic Settings (GhostWatchSettings)
 │   ├── core/
 │   │   ├── classifier.py        # ChangeClass, classify_change(), is_ghost_project()
-│   │   ├── collector.py         # SatelliteCollector — GEE integration
+│   │   ├── collector.py         # SatelliteCollector: GEE integration
 │   │   ├── indices.py           # compute_ndbi(), compute_ndvi(), compute_bsi()
-│   │   └── exporter.py          # Export to CSV / GeoJSON
+│   │   └── exporter.py          # GEE thumbnail URLs + image downloads
 │   └── adapters/
 │       ├── base.py              # BaseAdapter abstract class
 │       ├── philippines.py       # DPWH 248K project adapter
@@ -604,7 +658,7 @@ ghostwatch/
 |--------|-------------|--------|
 | **DPWH Transparency Data** | 248,220 Philippine DPWH infrastructure contracts with coordinates, contractors, amounts, and dates | [bettergovph/dpwh-transparency-data](https://huggingface.co/datasets/bettergovph/dpwh-transparency-data) on HuggingFace |
 | **Sentinel-2 Level-2A** | ESA multispectral imagery, 10-meter resolution, ~5-day revisit, surface reflectance | Google Earth Engine (`COPERNICUS/S2_SR_HARMONIZED`) |
-| **Google Earth Engine** | Cloud-based geospatial analysis — composite generation, band math, export | [earthengine.google.com](https://earthengine.google.com) (free for research) |
+| **Google Earth Engine** | Cloud-based geospatial analysis, composite generation, band math, export | [earthengine.google.com](https://earthengine.google.com) (free for research) |
 
 All data used by GhostWatch is publicly available. No proprietary or restricted datasets are required.
 
@@ -632,7 +686,7 @@ ruff format .
 # Frontend
 cd web
 npm install
-npm run dev       # Development server — port 3000
+npm run dev       # Development server on port 3000
 npm run build     # Production build
 npm run lint      # ESLint
 npm test          # Map category/tier selection checks
@@ -655,7 +709,7 @@ pytest --cov=ghostwatch tests/      # With coverage
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
 
 ---
 

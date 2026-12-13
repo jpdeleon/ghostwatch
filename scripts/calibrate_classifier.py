@@ -32,7 +32,9 @@ AFTER_WINDOW = ("2024-01-01", "2025-12-31")  # latest clear imagery
 def init_gee():
     import ee
 
-    key = os.path.expanduser(os.environ.get("GHOSTWATCH_EE_KEY", "~/Desktop/leaves-ph/.ee-key.json"))
+    key = os.path.expanduser(
+        os.environ.get("GHOSTWATCH_EE_KEY", "~/Desktop/leaves-ph/.ee-key.json")
+    )
     info = json.load(open(key))
     creds = ee.ServiceAccountCredentials(info["client_email"], key)
     try:
@@ -53,10 +55,17 @@ def s2_composite(ee, start, end):
 
 
 def index_image(ee, comp):
-    nir, red, blue, swir = comp.select("B8"), comp.select("B4"), comp.select("B2"), comp.select("B11")
+    nir, red, blue, swir = (
+        comp.select("B8"),
+        comp.select("B4"),
+        comp.select("B2"),
+        comp.select("B11"),
+    )
     ndbi = swir.subtract(nir).divide(swir.add(nir)).rename("NDBI")
     ndvi = nir.subtract(red).divide(nir.add(red)).rename("NDVI")
-    bsi = swir.add(red).subtract(nir.add(blue)).divide(swir.add(red).add(nir).add(blue)).rename("BSI")
+    bsi = (
+        swir.add(red).subtract(nir.add(blue)).divide(swir.add(red).add(nir).add(blue)).rename("BSI")
+    )
     return ndbi.addBands(ndvi).addBands(bsi)
 
 
@@ -75,7 +84,10 @@ def make_reducer(ee, reducer: str):
 
 def reduce_points(ee, idx_img, rows, buffer_m, reducer_obj, suffix):
     feats = [
-        ee.Feature(ee.Geometry.Point([float(r.longitude), float(r.latitude)]).buffer(buffer_m), {"pid": str(r.contractId)})
+        ee.Feature(
+            ee.Geometry.Point([float(r.longitude), float(r.latitude)]).buffer(buffer_m),
+            {"pid": str(r.contractId)},
+        )
         for r in rows
     ]
     fc = ee.FeatureCollection(feats)
@@ -83,7 +95,11 @@ def reduce_points(ee, idx_img, rows, buffer_m, reducer_obj, suffix):
     res = {}
     for f in out["features"]:
         p = f["properties"]
-        res[p["pid"]] = {"ndbi": p.get("NDBI" + suffix), "ndvi": p.get("NDVI" + suffix), "bsi": p.get("BSI" + suffix)}
+        res[p["pid"]] = {
+            "ndbi": p.get("NDBI" + suffix),
+            "ndvi": p.get("NDVI" + suffix),
+            "bsi": p.get("BSI" + suffix),
+        }
     return res
 
 
@@ -110,6 +126,11 @@ def main():
     ap.add_argument("--out", default="tmp/calib.csv")
     ap.add_argument("--buffer", type=int, default=500)
     ap.add_argument("--reducer", default="mean", help="mean | pNN (e.g. p85)")
+    ap.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Ignore an existing --out checkpoint and recompute everything",
+    )
     args = ap.parse_args()
 
     df = pd.read_parquet(PARQUET)
@@ -127,21 +148,39 @@ def main():
 
     if args.sample and args.sample < len(sub):
         # stratify by region for representativeness
-        sub["_region"] = sub["location"].map(lambda d: (d or {}).get("region") if isinstance(d, dict) else None)
+        sub["_region"] = sub["location"].map(
+            lambda d: (d or {}).get("region") if isinstance(d, dict) else None
+        )
         sub = sub.groupby("_region", group_keys=False).apply(
-            lambda g: g.sample(min(len(g), max(1, args.sample * len(g) // len(sub))), random_state=42)
+            lambda g: g.sample(
+                min(len(g), max(1, args.sample * len(g) // len(sub))), random_state=42
+            )
         )
         print(f"[calib] sampled {len(sub)} stratified across regions")
+
+    # Resume: rows already in the checkpoint are skipped so a crash late in a
+    # multi-hour GEE run does not re-burn quota on completed work.
+    records = []
+    done_ids: set[str] = set()
+    if not args.no_resume and Path(args.out).exists():
+        prev = pd.read_csv(args.out, dtype={"contractId": str})
+        records = prev.to_dict("records")
+        done_ids = set(prev["contractId"].astype(str))
+        print(f"[calib] resuming from {args.out}: {len(done_ids)} rows already done")
+        sub = sub[~sub["contractId"].astype(str).isin(done_ids)]
+        print(f"[calib] {len(sub)} candidates remaining")
 
     ee = init_gee()
     reducer_obj, suffix = make_reducer(ee, args.reducer)
     print(f"[calib] GEE initialized | buffer={args.buffer}m reducer={args.reducer}")
 
-    records = []
+    failed_chunks = 0
+    failed_rows = 0
+    # The AFTER window is year-independent: build its composite once, not per bucket.
+    acomp = index_image(ee, s2_composite(ee, *AFTER_WINDOW))
     for yr, grp in sub.groupby("infraYear"):
-        before = (f"{yr-1}-01-01", f"{yr}-06-30")
+        before = (f"{yr - 1}-01-01", f"{yr}-06-30")
         bcomp = index_image(ee, s2_composite(ee, *before))
-        acomp = index_image(ee, s2_composite(ee, *AFTER_WINDOW))
         rows = list(grp.itertuples())
         for i in range(0, len(rows), CHUNK):
             chunk = rows[i : i + CHUNK]
@@ -149,8 +188,15 @@ def main():
                 bres = reduce_points(ee, bcomp, chunk, args.buffer, reducer_obj, suffix)
                 ares = reduce_points(ee, acomp, chunk, args.buffer, reducer_obj, suffix)
             except Exception as exc:
-                print(f"[calib] batch fail yr={yr} i={i}: {exc}")
-                continue
+                print(f"[calib] batch fail yr={yr} i={i}: {exc} — retrying once")
+                try:
+                    bres = reduce_points(ee, bcomp, chunk, args.buffer, reducer_obj, suffix)
+                    ares = reduce_points(ee, acomp, chunk, args.buffer, reducer_obj, suffix)
+                except Exception as exc2:
+                    failed_chunks += 1
+                    failed_rows += len(chunk)
+                    print(f"[calib] batch fail yr={yr} i={i} after retry, skipping: {exc2}")
+                    continue
             for r in chunk:
                 pid = str(r.contractId)
                 b, a = bres.get(pid, {}), ares.get(pid, {})
@@ -160,16 +206,33 @@ def main():
                 else:
                     nd = round(a["ndbi"] - b["ndbi"], 4)
                     vd = round(a["ndvi"] - b["ndvi"], 4)
-                    sd = round(a["bsi"] - b["bsi"], 4) if (b.get("bsi") is not None and a.get("bsi") is not None) else None
+                    sd = (
+                        round(a["bsi"] - b["bsi"], 4)
+                        if (b.get("bsi") is not None and a.get("bsi") is not None)
+                        else None
+                    )
                     cc, conf = classify_change(nd, vd, sd)
                     cls = cc.value
                     flagged, reason = is_ghost_project("completed", cc, conf)
-                records.append({
-                    "contractId": pid, "infraYear": int(r.infraYear), "budget": float(r.budget or 0),
-                    "ndbi_d": nd, "ndvi_d": vd, "bsi_d": sd, "change_class": cls,
-                    "confidence": conf, "flagged": flagged, "reason": reason,
-                })
-            print(f"[calib] yr={yr} processed {min(i+CHUNK,len(rows))}/{len(rows)} | total={len(records)}", flush=True)
+                records.append(
+                    {
+                        "contractId": pid,
+                        "infraYear": int(r.infraYear),
+                        "budget": float(r.budget or 0),
+                        "ndbi_d": nd,
+                        "ndvi_d": vd,
+                        "bsi_d": sd,
+                        "change_class": cls,
+                        "confidence": conf,
+                        "flagged": flagged,
+                        "reason": reason,
+                    }
+                )
+            print(
+                f"[calib] yr={yr} processed {min(i + CHUNK, len(rows))}/{len(rows)} "
+                f"| total={len(records)}",
+                flush=True,
+            )
         # checkpoint after each infraYear bucket so partial results are consumable
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(records).to_csv(args.out, index=False)
@@ -179,16 +242,27 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(args.out, index=False)
     print(f"\n[calib] wrote {len(out)} rows -> {args.out}")
+    if failed_chunks:
+        print(
+            f"[calib] WARNING: {failed_chunks} chunks ({failed_rows} projects) failed after "
+            f"retry and are MISSING from the output. Re-run the same command to resume them."
+        )
     print("\n=== change_class distribution ===")
     print(out["change_class"].value_counts())
-    print(f"\n=== FLAG RATE: {out['flagged'].mean()*100:.1f}% ({int(out['flagged'].sum())}/{len(out)}) ===")
+    print(
+        f"\n=== FLAG RATE: {out['flagged'].mean() * 100:.1f}% "
+        f"({int(out['flagged'].sum())}/{len(out)}) ==="
+    )
     print("\n=== flag reason ===")
     print(out["reason"].value_counts())
     assessable = out[out["change_class"] != "insufficient_data"]
     if len(assessable):
         print(f"\n=== assessable only (had imagery): {len(assessable)} ===")
-        print(f"flag rate among assessable: {assessable['flagged'].mean()*100:.1f}%")
-        print(f"flagged ₱ value: {out[out['flagged']]['budget'].sum()/1e9:.1f}B of {out['budget'].sum()/1e9:.1f}B")
+        print(f"flag rate among assessable: {assessable['flagged'].mean() * 100:.1f}%")
+        print(
+            f"flagged ₱ value: {out[out['flagged']]['budget'].sum() / 1e9:.1f}B "
+            f"of {out['budget'].sum() / 1e9:.1f}B"
+        )
 
 
 if __name__ == "__main__":

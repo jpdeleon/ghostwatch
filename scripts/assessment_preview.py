@@ -11,20 +11,48 @@ from pathlib import Path
 
 from experiment_common import digest
 
-FILES = ("projects.json", "overview.json", "charts.json", "manifest.json")
+CORE_FILES = {"overview.json", "charts.json"}
+MAP_FILES = {
+    "projects.json",
+    "highlights.json",
+    "context.json",
+    "context-road.json",
+    "context-building.json",
+    "context-water_supply.json",
+    "context-wastewater.json",
+}
+
+
+def dataset_files(directory: Path) -> tuple[str, ...]:
+    manifest = json.loads((directory / "manifest.json").read_text())
+    allowed = CORE_FILES | MAP_FILES | {"contractors.json", "flood_districts.json", "cases.json"}
+    names = set(manifest["sha256"])
+    if not names <= allowed or not CORE_FILES <= names:
+        raise ValueError("Unknown or incomplete coordinated dataset files")
+    if not (names & MAP_FILES):
+        raise ValueError("Coordinated dataset needs map files")
+    map_files = manifest.get("map_files", {})
+    if map_files and (not set(map_files) <= MAP_FILES or not set(map_files) <= names):
+        raise ValueError("Map file index disagrees with the manifest")
+    if not map_files and "projects.json" not in names:
+        raise ValueError("Dataset needs a map file index or legacy projects.json")
+    return tuple(sorted(names)) + ("manifest.json",)
 
 
 def hashes(directory: Path) -> dict:
-    return {
-        name: digest(directory / name) if (directory / name).is_file() else None for name in FILES
-    }
+    return {name: digest(directory / name) for name in dataset_files(directory)}
+
+
+def map_documents(directory: Path) -> list[dict]:
+    manifest = json.loads((directory / "manifest.json").read_text())
+    names = manifest.get("map_files") or {"projects.json": []}
+    return [json.loads((directory / name).read_text()) for name in names]
 
 
 def mapped(directory: Path) -> dict:
-    path = directory / "projects.json"
-    if not path.exists():
+    if not (directory / "manifest.json").exists():
         return {}
-    features = json.loads(path.read_text())["data"]["features"]
+    features = [f for doc in map_documents(directory) for f in doc["data"]["features"]]
     rows = {row["properties"]["id"]: row["properties"] for row in features}
     if len(rows) != len(features):
         raise ValueError("Duplicate IDs in preview/baseline map dataset")
@@ -41,22 +69,22 @@ def counts(rows: dict) -> dict:
 
 def validate_dataset(directory: Path) -> None:
     manifest = json.loads((directory / "manifest.json").read_text())
-    for name in FILES[:-1]:
+    for name in dataset_files(directory)[:-1]:
         if manifest["sha256"].get(name) != digest(directory / name):
             raise ValueError(f"Preview data checksum changed: {name}")
     if not manifest.get("assessment_releases"):
         raise ValueError("Preview needs reviewed assessment-release provenance")
     overview = json.loads((directory / "overview.json").read_text())["data"]
     charts = json.loads((directory / "charts.json").read_text())["data"]
-    projects = json.loads((directory / "projects.json").read_text())
+    documents = map_documents(directory)
     for key in ["total_projects", "with_coordinates", "assessed_count", "not_visible_count"]:
         if key not in manifest or manifest[key] != overview.get(key):
             raise ValueError(f"Dataset manifest/overview counts disagree: {key}")
     mapped_count = len(mapped(directory))
     if (
         mapped_count != manifest["with_coordinates"]
-        or projects["meta"]["feature_count"] != mapped_count
-        or projects["meta"]["total_matching"] != mapped_count
+        or sum(doc["meta"]["feature_count"] for doc in documents) != mapped_count
+        or sum(doc["meta"]["total_matching"] for doc in documents) != mapped_count
         or sum(row["value"] for row in charts["tier_dist"]) != manifest["assessed_count"]
         or sum(row["value"] for row in charts["status_dist"]) != manifest["total_projects"]
     ):
@@ -131,8 +159,10 @@ def promote(preview: Path, target: Path, backup: Path, preview_sha256: str) -> N
     with tempfile.TemporaryDirectory(prefix=".assessment-", dir=target.parent) as temporary:
         stage = Path(temporary) / "data"
         shutil.copytree(target, stage)
-        for name in FILES:
+        for name in dataset_files(preview):
             shutil.copy2(preview / name, stage / name)
+        if "projects.json" not in dataset_files(preview):
+            (stage / "projects.json").unlink(missing_ok=True)
         promoted = tree_hashes(stage)
         # Recheck before swapping; preserve unrelated imagery/cases/Wayback assets.
         if tree_hashes(target) != original:

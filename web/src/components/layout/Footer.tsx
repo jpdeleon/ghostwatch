@@ -1,11 +1,28 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+// Resolved at build time (static export) from the manifest the bake writes.
+//
+// Source freshness and the bake date are separate facts. The BetterGov
+// snapshot has no recorded download date; never substitute the bake date.
+import manifest from "../../../public/data/manifest.json";
+
+const phDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "Asia/Manila",
+  });
+
+const sourceDate = (manifest as { source_date?: string | null }).source_date;
+const SOURCE_AS_OF = sourceDate ? phDate(sourceDate) : "date not recorded";
+const BUILT_AS_OF = phDate(manifest.built_at);
 
 const EXTERNAL = [
-  { label: "Source code", href: "https://github.com/xmpuspus/ghostwatch" },
+  { label: "Source code", href: "https://github.com/jpdeleon/ghostwatch" },
   {
     label: "DPWH data",
-    href: "https://huggingface.co/datasets/bettergovph/dpwh-transparency-data",
+    href: "https://bettergov.ph",
   },
 ];
 
@@ -68,8 +85,8 @@ export default function Footer() {
             className="text-[10px]"
             style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono-stack)" }}
           >
-            Data: DPWH transparency dataset &middot; Imagery: Copernicus Sentinel-2 &middot; MIT
-            licensed
+            DPWH record as of {SOURCE_AS_OF} &middot; dataset baked {BUILT_AS_OF} &middot;
+            Imagery: Copernicus Sentinel-2 &middot; MIT licensed
           </p>
           <p
             className="text-[10px]"
