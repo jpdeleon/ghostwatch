@@ -1,4 +1,4 @@
-"""Reproduce category keyword counts and export road or bridge candidate shortlists."""
+"""Reproduce category keyword counts and export road, port or bridge candidate shortlists."""
 
 from __future__ import annotations
 
@@ -50,6 +50,36 @@ def new_roads(df: pd.DataFrame) -> pd.DataFrame:
     ].copy()
 
 
+# Ports / causeways: the structure must be the object of "construction of ...",
+# so road names ("... port road"), access roads, and buildings at ports drop out.
+COASTAL_PROGRAM = (
+    r"coastal\s+roads?\s*/\s*causeway\s+for\s+environmental\s+protection\s*/\s*conservation"
+)
+PORT_STRUCTURE = (
+    r"(?:sea\s*|fish\s*|feeder\s+|ro-?ro\s+|cruise\s+)?ports?|seaports?|wharf|wharves|"
+    r"causeways?|reclamation|breakwaters?|jett(?:y|ies)"
+)
+PORT_OBJECT = (
+    r"\bconst\w*\.?(?:\s*[/-]\s*\w+)?(?:\s*\((?:completion|continuation)\))?\s+of\s+"
+    rf"([^,;]{{0,80}}?\b(?:{PORT_STRUCTURE})\b(?!\s+(?:road|rd|barton|junction)\b))"
+)
+PORT_NOT_STRUCTURE = (
+    r"\b(?:roads?|rd|building|builidng|facilit\w*|sidewalk|car\s*port|multi[\s-]*purpose|"
+    r"school|classrooms?|bridges?|drainage|by-?pass\w*|along|leading|access|revetment)\b"
+)
+PORT_EXISTING = r"\b(?:repair\w*|rehab\w*|maintenance|retrofit\w*|resurfac\w*|upgrad\w*|widen\w*)\b"
+
+
+def ports_causeways(df: pd.DataFrame) -> pd.DataFrame:
+    """Contracts whose construction object is a port, wharf, causeway, breakwater,
+    jetty or reclamation. Any component; still needs human review.
+    """
+    text = df["description"].fillna("").str.casefold().str.replace(COASTAL_PROGRAM, " ", regex=True)
+    obj = text.str.extract(PORT_OBJECT)[0]
+    keep = obj.notna() & ~obj.fillna("").str.contains(PORT_NOT_STRUCTURE)
+    return df.loc[keep & ~text.str.contains(PORT_EXISTING)].copy()
+
+
 BRIDGE_EXISTING = r"\b(?:repair\w*|rehab\w*|retrofit\w*|widen\w*|maintenance)\b"
 BRIDGE_REPLACEMENT = r"\b(?:replac\w*|reconstruct\w*)\b"
 BRIDGE_NEW = r"\bconstruction\s+of\b|\bnew\s+(?:bridge\w*|flyover\w*|interchange\w*)\b"
@@ -94,6 +124,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--parquet", type=Path, default=PARQUET)
     ap.add_argument("--new-roads-out", type=Path, help="Shortlist CSV to review before calibration")
+    ap.add_argument("--ports-out", type=Path, help="Ports/causeways CSV for manual review")
     ap.add_argument("--bridges", action="store_true", help="Report bridge keyword pools")
     ap.add_argument("--bridge-candidates-out", type=Path, help="CSV for manual bridge review")
     args = ap.parse_args()
@@ -103,7 +134,8 @@ def main() -> None:
     print(f"Completed, geocoded contracts: {len(df):,}")
     print("\n| Keyword pool | Contracts | Full budgets (₱B) |")
     print("|---|---:|---:|")
-    pools = {"New-road shortlist": roads}
+    ports = ports_causeways(df)
+    pools = {"New-road shortlist": roads, "Ports / wharves / causeways / breakwaters": ports}
     text = df["description"].fillna("").str.casefold()
     pools.update({name: df.loc[text.str.contains(pattern)] for name, pattern in KEYWORDS.items()})
     for name, pool in pools.items():
@@ -121,6 +153,9 @@ def main() -> None:
             groups["Remaining new-bridge candidates"][["contractId", "description"]].to_csv(
                 args.bridge_candidates_out, index=False
             )
+    if args.ports_out:
+        args.ports_out.parent.mkdir(parents=True, exist_ok=True)
+        ports[["contractId", "description"]].to_csv(args.ports_out, index=False)
     if args.new_roads_out:
         args.new_roads_out.parent.mkdir(parents=True, exist_ok=True)
         roads[["contractId", "description"]].to_csv(args.new_roads_out, index=False)

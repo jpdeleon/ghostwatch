@@ -8,7 +8,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from calibrate_classifier import filter_contract_ids  # noqa: E402
-from category_candidates import bridge_groups, completed_geocoded, new_roads  # noqa: E402
+from category_candidates import (  # noqa: E402
+    bridge_groups,
+    completed_geocoded,
+    new_roads,
+    ports_causeways,
+)
 
 
 def test_new_road_shortlist_excludes_existing_and_mixed_work():
@@ -121,3 +126,26 @@ def test_bridge_groups_partition_exclusions_and_keep_mixed_components():
 def test_bridge_groups_accepts_empty_pool():
     df = pd.DataFrame({"description": [None], "componentCategories": ["Roads"]})
     assert all(pool.empty for pool in bridge_groups(df).values())
+
+
+def test_ports_causeways_keeps_structures_and_drops_roads_buildings_and_repairs():
+    descriptions = [
+        "CONSTRUCTION OF LIPAY SEAPORT, PALAUIG, ZAMBALES",
+        "CONST. OF LUMALANTANG WHARF EXTENSION, ZUMARRAGA, SAMAR",
+        "CSSP: BIP - COASTAL ROADS/CAUSEWAY FOR ENVIRONMENTAL PROTECTION/CONSERVATION"
+        " - CONSTRUCTION OF ANGASIL CAUSEWAY, LAPU-LAPU CITY",
+        "CONSTRUCTION/CONTINUATION OF BREAKWATER STRUCTURE, BINANGONAN",
+        "CONSTRUCTION OF FLOOD MITIGATION STRUCTURE (BREAKWATER) AT SICABA",
+        # Not the structure itself:
+        "CONSTRUCTION OF ACCESS ROAD LEADING TO PICUCUBUAN SEAPORT, BOLINAO",
+        "SHOULDER PAVING / CONSTRUCTION OF SALOMAGUE PORT ROAD, CABUGAO",
+        "CONSTRUCTION OF MULTI-PURPOSE FACILITY (FISH PORT), MASIU",
+        "CONSTRUCTION OF CLASSROOMS 3STY15CL LEGAZPI PORT ES",
+        "COASTAL ROADS/CAUSEWAY FOR ENVIRONMENTAL PROTECTION/CONSERVATION"
+        " - CONSTRUCTION OF BAGACAY COASTAL ROAD",
+        "REHABILITATION AND CONSTRUCTION OF WHARF, LINGAYEN",
+        "TRANSPORT SUPPORT FACILITY CONSTRUCTION",
+        None,
+    ]
+    df = pd.DataFrame({"description": descriptions})
+    assert ports_causeways(df).index.tolist() == [0, 1, 2, 3, 4]
