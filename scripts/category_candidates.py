@@ -61,7 +61,7 @@ PORT_STRUCTURE = (
 )
 PORT_OBJECT = (
     r"\bconst\w*\.?(?:\s*[/-]\s*\w+)?(?:\s*\((?:completion|continuation)\))?\s+of\s+"
-    rf"([^,;]{{0,80}}?\b(?:{PORT_STRUCTURE})\b(?!\s+(?:road|rd|barton|junction)\b))"
+    rf"([^,;]{{0,80}}?\b(?:{PORT_STRUCTURE})\b(?!\s+(?:road|rd|barton|junction)\b)[^,;]*)"
 )
 PORT_NOT_STRUCTURE = (
     r"\b(?:roads?|rd|building|builidng|facilit\w*|sidewalk|car\s*port|multi[\s-]*purpose|"
@@ -75,6 +75,7 @@ def ports_causeways(df: pd.DataFrame) -> pd.DataFrame:
     jetty or reclamation. Any component; still needs human review.
     """
     text = df["description"].fillna("").str.casefold().str.replace(COASTAL_PROGRAM, " ", regex=True)
+    # Include the rest of the clause: "port administration building" is not a port.
     obj = text.str.extract(PORT_OBJECT)[0]
     keep = obj.notna() & ~obj.fillna("").str.contains(PORT_NOT_STRUCTURE)
     return df.loc[keep & ~text.str.contains(PORT_EXISTING)].copy()

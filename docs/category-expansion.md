@@ -35,7 +35,7 @@ rows. Non-numeric budgets are omitted from the sum.
 | Keyword pool | Contracts | Full budgets (₱B) |
 |---|---:|---:|
 | New-road shortlist | 2,286 | 173.29 |
-| Ports / wharves / causeways / breakwaters | 184 | 12.09 |
+| Ports / wharves / causeways / breakwaters | 139 | 7.08 |
 | Airports / runways | 596 | 31.38 |
 | Impounding dams / reservoirs | 52 | 1.15 |
 | Evacuation centres | 1,786 | 24.95 |
@@ -54,13 +54,16 @@ to a port (`... Port Road`, `access road leading to ... seaport`). The selector
 requires the structure (port, seaport, fish/feeder/RoRo/cruise port, wharf,
 causeway, breakwater, jetty, reclamation) to be the object of `construction of ...`
 within the same clause, and drops the clause if it names a road, building, facility,
-school, bridge, drainage, revetment, or uses `along`, `leading` or `access`. It
-strips the `Coastal Roads/Causeway for Environmental Protection/Conservation`
+school, bridge, drainage, revetment, or uses `along`, `leading` or `access`.
+It checks through the next comma or semicolon, including words after the matched
+structure name (so `port administration building` and `port by-pass road` drop out).
+It strips the `Coastal Roads/Causeway for Environmental Protection/Conservation`
 program label first, and excludes repair, rehabilitation, maintenance, retrofit,
-resurfacing, upgrading and widening. Of the 184 matches, 90 are Flood Control and
+resurfacing, upgrading and widening. This pool was recomputed on 2026-12-14 from
+the same source snapshot. Of the 139 matches, 79 are Flood Control and
 Drainage contracts (breakwaters and `shore protection/causeway` seawalls), so the
-pool overlaps the flood-control tiers. A few road and seawall contracts at a named
-port still pass; every row needs review before imagery.
+pool overlaps the flood-control tiers. Named ports can still produce false positives,
+such as `construction of seawall at Tabogon Port`; every row needs review before imagery.
 
 The conservative new-road shortlist matches whole-word `bypass` or `diversion`, or
 `road` followed by whitespace and whole-word `opening`. It excludes descriptions

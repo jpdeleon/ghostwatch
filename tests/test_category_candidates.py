@@ -149,3 +149,27 @@ def test_ports_causeways_keeps_structures_and_drops_roads_buildings_and_repairs(
     ]
     df = pd.DataFrame({"description": descriptions})
     assert ports_causeways(df).index.tolist() == [0, 1, 2, 3, 4]
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Construction of Fish Port Access Road, Town",
+        "Construction of Port Administration Building, Town",
+        "Construction of Port Facilities, Town",
+        "Construction of Breakwater and Drainage, Town",
+        "Construction of Causeway and Bridge, Town",
+        "CONSTRUCTION OF CAUSEWAY APPROACH-PHASE IV OF THE KALIANTANA BRIDGE, NAGA",
+        "CONSTRUCTION OF LAKE MAINIT CIRCUMFERENTIAL- LIPATA PORT BY-PASS ROAD "
+        "TO WIND POWER GENERATION, SAN FRANCISCO SECTION",
+        "CONSTRUCTION OF MASBATE CITY PORT-COASTAL ROAD (DIVERSION ROAD). MASBATE CITY",
+    ],
+)
+def test_ports_causeways_checks_exclusions_after_structure_name(description):
+    assert ports_causeways(pd.DataFrame({"description": [description]})).empty
+
+
+@pytest.mark.parametrize("separator", [",", ";"])
+def test_ports_causeways_limits_exclusions_to_construction_clause(separator):
+    df = pd.DataFrame({"description": [f"Construction of Wharf{separator} Access Road, Town"]})
+    assert ports_causeways(df).index.tolist() == [0]
