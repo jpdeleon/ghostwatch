@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pandas as pd
 from assessment_release import ValidatedRelease, load_releases
+from category_candidates import ports_causeways
 
 ROOT = Path(__file__).resolve().parent.parent
 PARQUET = ROOT / "data" / "raw" / "dpwh" / "dpwh_projects.parquet"
@@ -382,6 +383,21 @@ def build_frame(
             lambda pid: observations[pid]["assessment"] if pid in observations else None
         )
     return sub
+
+
+def ports_map_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """Give unassessed port/causeway contracts their own map class (SEAPORT).
+
+    DPWH files ports under flood control, roads or buildings, so the map had no
+    port tab. The selector is unreviewed: assessed rows keep their class and tier,
+    and only the map partitions change (overview, charts and flood statistics keep
+    DPWH's classes).
+    """
+    ports = ports_causeways(df.assign(description=df["title"]))
+    move = df.index.isin(ports.index) & df["verification_status"].eq("UNVERIFIED")
+    out = df.copy()
+    out.loc[move, "project_type"] = "SEAPORT"
+    return out
 
 
 def envelope(data, meta=None, disclaimer=True) -> dict:
@@ -917,8 +933,9 @@ def main() -> None:
     if not releases and not args.allow_unclassified and classification and len(nv) == 0:
         raise SystemExit("Classification provided but 0 NOT_VISIBLE projects — refusing to write.")
 
-    highlights_df = df[df["verification_status"].isin(HIGHLIGHT_TIERS)]
-    context_df = df[~df["verification_status"].isin(HIGHLIGHT_TIERS)]
+    map_df = ports_map_frame(df)
+    highlights_df = map_df[map_df["verification_status"].isin(HIGHLIGHT_TIERS)]
+    context_df = map_df[~map_df["verification_status"].isin(HIGHLIGHT_TIERS)]
 
     output = args.out
     output.mkdir(parents=True, exist_ok=True)
@@ -999,7 +1016,7 @@ def main() -> None:
         "source_records": len(full),
         "map_files": map_files,
         "mapped_categories": {
-            kind: int(count) for kind, count in projects_by_type(projects).items()
+            kind: int(count) for kind, count in projects_by_type(build_geojson(map_df)).items()
         },
         "revoked_firms": ct["firms"],
         "revoked_contracts": ct["contracts"],

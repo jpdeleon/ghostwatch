@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import bake_projects as bp  # noqa: E402
+import pandas as pd  # noqa: E402
 
 
 def test_absence_score_none_is_zero():
@@ -120,3 +121,20 @@ def test_missing_source_locations_serialize_as_empty_strings():
         location = {"region": value, "province": value}
         assert bp.region_of(location) == bp.province_of(location) == ""
         json.dumps({"region": bp.region_of(location)}, allow_nan=False)
+
+
+def test_ports_map_frame_moves_only_unassessed_port_rows():
+    df = pd.DataFrame(
+        {
+            "title": [
+                "CONSTRUCTION OF LIPAY SEAPORT, PALAUIG",
+                "CONSTRUCTION OF BREAKWATER, NAIC",
+                "CONSTRUCTION OF ACCESS ROAD LEADING TO SEAPORT",
+            ],
+            "project_type": ["ROAD", "FLOOD_CONTROL", "ROAD"],
+            "verification_status": ["UNVERIFIED", "NOT_VISIBLE", "UNVERIFIED"],
+        }
+    )
+    out = bp.ports_map_frame(df)
+    assert out["project_type"].tolist() == ["SEAPORT", "FLOOD_CONTROL", "ROAD"]
+    assert df["project_type"].tolist() == ["ROAD", "FLOOD_CONTROL", "ROAD"]

@@ -47,7 +47,7 @@ test("source classes appear when data exists; empty data stays empty", () => {
 
 
 test("manifest classes appear before partitions load and context keeps no satellite verdict", () => {
-  const kinds = ["ROAD", "BUILDING", "WATER_SUPPLY", "WASTEWATER"];
+  const kinds = ["ROAD", "BUILDING", "WATER_SUPPLY", "WASTEWATER", "SEAPORT"];
   const filters = categoryFilters(projects, kinds);
   for (const kind of kinds) {
     assert.ok(filters.some((filter) => filter.value === kind));

@@ -670,7 +670,9 @@ export default function ProjectMap() {
           <p className="mt-3 max-w-[210px] text-[11px] leading-snug" style={{ color: "var(--color-text-muted)" }}>
             {category === "BRIDGE"
               ? "No satellite classification is available for these bridges. They are mapped as context; open any bridge for Wayback before/after imagery."
-              : "No satellite classification is available for these projects. They are mapped as context."}
+              : category === "SEAPORT"
+                ? "Ports, wharves, causeways and breakwaters picked from contract descriptions by an unreviewed keyword selector, so a few may be roads or seawalls near a port. No satellite classification yet; mapped as context."
+                : "No satellite classification is available for these projects. They are mapped as context."}
           </p>
         ) : null}
         {!categoryError && !categoryLoading && notAssessed && (
