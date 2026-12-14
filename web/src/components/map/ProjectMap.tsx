@@ -103,6 +103,14 @@ const CORE_STYLE: Record<string, PathOptions> = {
 const contextStyle = (p: Project): PathOptions =>
   CORE_STYLE[p.verification_status] ?? CORE_STYLE.UNVERIFIED;
 const partialStyle = (): PathOptions => CORE_STYLE.PARTIAL;
+// A context-only class has no verdicts in front of it, so the faint backdrop
+// dots would read as an empty map on satellite imagery; draw them legibly.
+const contextOnlyStyle = (): PathOptions => ({
+  color: "rgba(11,14,15,0.6)",
+  weight: 0.6,
+  fillColor: "#cfdcd8",
+  fillOpacity: 0.72,
+});
 
 // Stroke-only target rings (no fill, non-interactive so the core handles clicks).
 const HALO_STYLE: Record<string, PathOptions> = {
@@ -132,11 +140,13 @@ function ImperativeMarkers({
   zoom,
   styleFor,
   onSelect,
+  minRadius = 0,
 }: {
   points: Project[];
   zoom: number;
   styleFor: (p: Project) => PathOptions;
   onSelect: (p: Project) => void;
+  minRadius?: number;
 }) {
   const map = useMap();
   const groupRef = useRef<L.LayerGroup | null>(null);
@@ -157,13 +167,13 @@ function ImperativeMarkers({
     group.clearLayers();
     for (const p of points) {
       const marker = L.circleMarker([p.lat, p.lng], {
-        radius: coreRadius(p.verification_status, p.contract_amount, zoom),
+        radius: Math.max(minRadius, coreRadius(p.verification_status, p.contract_amount, zoom)),
         ...styleFor(p),
       });
       marker.on("click", () => onSelect(p));
       group.addLayer(marker);
     }
-  }, [points, zoom, styleFor, onSelect]);
+  }, [points, zoom, styleFor, onSelect, minRadius]);
 
   return null;
 }
@@ -446,7 +456,8 @@ export default function ProjectMap() {
         <ImperativeMarkers
           points={context}
           zoom={zoom}
-          styleFor={contextStyle}
+          styleFor={notAssessed ? contextOnlyStyle : contextStyle}
+          minRadius={notAssessed ? 2.4 : 0}
           onSelect={openProject}
         />
 
