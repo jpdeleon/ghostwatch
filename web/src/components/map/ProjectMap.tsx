@@ -837,7 +837,7 @@ function SatelliteModal({
       aria-label="Satellite check"
     >
       <div
-        className="relative max-h-[92vh] w-full max-w-[460px] overflow-y-auto rounded"
+        className="relative flex max-h-full w-full max-w-[460px] flex-col overflow-hidden rounded"
         style={{
           backgroundColor: "var(--glass-bg-elevated)",
           border: flagged ? "1px solid var(--color-absence)" : "1px solid var(--color-border-strong)",
@@ -845,38 +845,48 @@ function SatelliteModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-2.5 top-2.5 z-30 flex h-8 w-8 items-center justify-center rounded"
-          style={{ backgroundColor: "rgba(11,14,15,0.82)", color: "var(--color-text-primary)" }}
+        <div
+          className="flex shrink-0 items-center justify-between gap-3 border-b py-1.5 pl-4 pr-2"
+          style={{ borderColor: "var(--color-border)" }}
         >
-          <X size={16} />
-        </button>
-
-        {caseData && !project.assessment ? (
-          <BeforeAfterSlider
-            beforeUrl={caseData.satellite_url_before}
-            afterUrl={caseData.satellite_url_after}
-            beforeDate={caseData.before_date}
-            afterDate={caseData.after_date}
-            height={300}
-            classification={project.verification_status}
-          />
-        ) : waybackReleases.length > 1 ? (
-          <WaybackComparison lat={project.lat} lng={project.lng} releases={waybackReleases} height={300} />
-        ) : (
-          <div
-            className="flex h-[160px] flex-col items-center justify-center gap-2"
-            style={{ backgroundColor: "var(--color-surface)" }}
+          <span className="instrument-label">Satellite check</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close satellite view and return to map"
+            title="Return to map"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded"
+            style={{ backgroundColor: "var(--color-surface)", color: "var(--color-text-primary)" }}
           >
-            <SatelliteDish size={28} style={{ color: "var(--color-text-muted)" }} />
-            <span className="instrument-label">No imagery loaded</span>
-          </div>
-        )}
+            <X size={20} />
+          </button>
+        </div>
 
-        <div className="p-4">
-          <PopupCard project={project} caseData={caseData} />
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {caseData && !project.assessment ? (
+            <BeforeAfterSlider
+              beforeUrl={caseData.satellite_url_before}
+              afterUrl={caseData.satellite_url_after}
+              beforeDate={caseData.before_date}
+              afterDate={caseData.after_date}
+              height={300}
+              classification={project.verification_status}
+            />
+          ) : waybackReleases.length > 1 ? (
+            <WaybackComparison lat={project.lat} lng={project.lng} releases={waybackReleases} height={300} />
+          ) : (
+            <div
+              className="flex h-[160px] flex-col items-center justify-center gap-2"
+              style={{ backgroundColor: "var(--color-surface)" }}
+            >
+              <SatelliteDish size={28} style={{ color: "var(--color-text-muted)" }} />
+              <span className="instrument-label">No imagery loaded</span>
+            </div>
+          )}
+
+          <div className="p-4">
+            <PopupCard project={project} caseData={caseData} />
+          </div>
         </div>
       </div>
     </div>
