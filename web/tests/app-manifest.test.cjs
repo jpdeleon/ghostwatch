@@ -15,8 +15,12 @@ for (const base of ["", "/ghostwatch"]) {
     assert.equal(new URL(app.scope, manifestURL).pathname, `${base}/`);
     assert.equal(new URL(app.id, startURL).pathname, `${base}/`);
     for (const size of [192, 512]) {
-      const icon = app.icons.find((item) => item.sizes === `${size}x${size}`);
-      assert.ok(icon, `Missing ${size}px install icon`);
+      assert.ok(app.icons.some((item) => item.sizes === `${size}x${size}` && !item.purpose),
+        `Missing ${size}px install icon`);
+    }
+    assert.ok(app.icons.some((item) => item.purpose === "maskable"), "Missing maskable icon");
+    for (const icon of app.icons) {
+      const size = Number(icon.sizes.split("x")[0]);
       assert.equal(icon.type, "image/png");
       assert.equal(new URL(icon.src, manifestURL).pathname, `${base}/${icon.src}`);
       const file = fs.readFileSync(path.join(__dirname, "../public", icon.src));

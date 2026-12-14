@@ -26,7 +26,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://tulaypinoy.ph"),
   manifest: withBase("/manifest.webmanifest"),
   appleWebApp: { capable: true, title: "Tulay Pinoy", statusBarStyle: "default" },
+  // Explicit, base-prefixed favicon links: under /ghostwatch the browser's
+  // implicit /favicon.ico lookup hits the domain root, not the site.
   icons: {
+    icon: [
+      { url: withBase("/icon.svg"), type: "image/svg+xml" },
+      { url: withBase("/favicon.ico"), sizes: "any" },
+    ],
     apple: [{ url: withBase("/apple-touch-icon.png"), sizes: "180x180", type: "image/png" }],
   },
   title: "Tulay Pinoy: construction, from space",
