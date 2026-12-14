@@ -215,7 +215,7 @@ export default function ProjectMap() {
   // Collapsed on a phone, always open from the `sm` breakpoint up.
   const [panelOpen, setPanelOpen] = useState(false);
   const mapRef = useRef<LeafletMap | null>(null);
-  const deepLinkDone = useRef(false);
+  const [deepLinkDone, setDeepLinkDone] = useState(false);
   const { lang } = useLang();
   const t = STRINGS[lang];
 
@@ -264,7 +264,7 @@ export default function ProjectMap() {
 
   // Load additional source classes only when selected; a deep link can point
   // into any class, so it must also search the remaining partitions.
-  const needsAll = category === "ALL" || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("id") && !deepLinkDone.current);
+  const needsAll = category === "ALL" || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("id") && !deepLinkDone);
   const wantedFiles = useMemo(
     () => contextFiles(mapFiles, needsAll ? "ALL" : category),
     [mapFiles, needsAll, category],
@@ -314,23 +314,26 @@ export default function ProjectMap() {
   // /map?id=<contractId> deep-links any mapped project: open its modal and fly
   // to it once the dataset containing it has loaded.
   useEffect(() => {
-    if (deepLinkDone.current || typeof window === "undefined") return;
+    if (deepLinkDone || typeof window === "undefined") return;
     const id = new URLSearchParams(window.location.search).get("id");
     if (!id) {
-      deepLinkDone.current = true;
+      setDeepLinkDone(true);
       return;
     }
     const p = projects.find((proj) => proj.id === id);
     if (p) {
-      deepLinkDone.current = true;
+      setDeepLinkDone(true);
       // The map opens on the red tier, so a deep link to an amber or green
       // project drew no marker: the visitor closed the modal and saw bare
       // ground where the project should sit. Switch to the tier being linked.
       setCategory(p.project_type);
       setTier(p.verification_status);
       openProject(p, true);
+    } else if (loadError || (Object.keys(mapFiles).length > 0 && !categoryLoading)) {
+      // Unknown or stale id: stop forcing every partition to load.
+      setDeepLinkDone(true);
     }
-  }, [projects, openProject]);
+  }, [projects, openProject, deepLinkDone, loadError, mapFiles, categoryLoading]);
 
   const caseLookup = useMemo(() => {
     const m = new Map<string, VerificationResult>();
