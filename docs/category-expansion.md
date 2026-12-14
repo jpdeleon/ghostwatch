@@ -35,6 +35,7 @@ rows. Non-numeric budgets are omitted from the sum.
 | Keyword pool | Contracts | Full budgets (₱B) |
 |---|---:|---:|
 | New-road shortlist | 2,286 | 173.29 |
+| Ports / wharves / causeways / breakwaters | 139 | 7.08 |
 | Airports / runways | 596 | 31.38 |
 | Impounding dams / reservoirs | 52 | 1.15 |
 | Evacuation centres | 1,786 | 24.95 |
@@ -47,8 +48,22 @@ rows. Non-numeric budgets are omitted from the sum.
 These are keyword pools, not counts of verified new construction or detectable sites.
 For example, airport matches include repairs; concreting does not establish whether
 the road was gravel; an evacuation-centre match does not establish an empty lot.
-Ports/causeways remain uncounted pending a reviewed selector (a plain `port` match
-also hits `support` and `transport`).
+The ports/causeways pool (`ports_causeways`) is narrower than a keyword match. A
+whole-word `port` alone matches 987 contracts, mostly roads named after or leading
+to a port (`... Port Road`, `access road leading to ... seaport`). The selector
+requires the structure (port, seaport, fish/feeder/RoRo/cruise port, wharf,
+causeway, breakwater, jetty, reclamation) to be the object of `construction of ...`
+within the same clause, and drops the clause if it names a road, building, facility,
+school, bridge, drainage, revetment, or uses `along`, `leading` or `access`.
+It checks through the next comma or semicolon, including words after the matched
+structure name (so `port administration building` and `port by-pass road` drop out).
+It strips the `Coastal Roads/Causeway for Environmental Protection/Conservation`
+program label first, and excludes repair, rehabilitation, maintenance, retrofit,
+resurfacing, upgrading and widening. This pool was recomputed on 2026-12-14 from
+the same source snapshot. Of the 139 matches, 79 are Flood Control and
+Drainage contracts (breakwaters and `shore protection/causeway` seawalls), so the
+pool overlaps the flood-control tiers. Named ports can still produce false positives,
+such as `construction of seawall at Tabogon Port`; every row needs review before imagery.
 
 The conservative new-road shortlist matches whole-word `bypass` or `diversion`, or
 `road` followed by whitespace and whole-word `opening`. It excludes descriptions
@@ -62,6 +77,8 @@ Reproduce the table and export the shortlist:
 ```sh
 python scripts/category_candidates.py --new-roads-out tmp/new-road-candidates.csv
 ```
+
+Export the ports/causeways pool for review with `--ports-out tmp/port-candidates.csv`.
 
 Review the exported descriptions and imagery, remove unsuitable rows, and save the
 accepted IDs as `tmp/new-road-reviewed.csv` (retain the `contractId` header). Then run:
