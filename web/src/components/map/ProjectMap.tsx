@@ -57,6 +57,9 @@ const STEEL = VERIFICATION_COLORS.INCONCLUSIVE; // #7aa6c9
 // into solid blobs that over-state a 2.2% rate.
 const DETAIL_ZOOM = 9;
 
+// Marker radius (px) for context-only classes; adjustable from the panel.
+const CONTEXT_DOT = { min: 2, max: 10, step: 0.5, initial: 4 };
+
 // Markers shrink at country zoom (dense) and grow into full targets up close.
 function zoomScale(zoom: number): number {
   if (zoom >= 12) return 1.05;
@@ -140,13 +143,13 @@ function ImperativeMarkers({
   zoom,
   styleFor,
   onSelect,
-  minRadius = 0,
+  radius,
 }: {
   points: Project[];
   zoom: number;
   styleFor: (p: Project) => PathOptions;
   onSelect: (p: Project) => void;
-  minRadius?: number;
+  radius?: number;
 }) {
   const map = useMap();
   const groupRef = useRef<L.LayerGroup | null>(null);
@@ -167,13 +170,13 @@ function ImperativeMarkers({
     group.clearLayers();
     for (const p of points) {
       const marker = L.circleMarker([p.lat, p.lng], {
-        radius: Math.max(minRadius, coreRadius(p.verification_status, p.contract_amount, zoom)),
+        radius: radius ?? coreRadius(p.verification_status, p.contract_amount, zoom),
         ...styleFor(p),
       });
       marker.on("click", () => onSelect(p));
       group.addLayer(marker);
     }
-  }, [points, zoom, styleFor, onSelect, minRadius]);
+  }, [points, zoom, styleFor, onSelect, radius]);
 
   return null;
 }
@@ -202,6 +205,7 @@ export default function ProjectMap() {
   const [highlightProjects, setHighlightProjects] = useState<Project[]>([]);
   const [contextProjects, setContextProjects] = useState<Project[]>([]);
   const [mapFiles, setMapFiles] = useState<Record<string, string[]>>({});
+  const [contextDotSize, setContextDotSize] = useState(CONTEXT_DOT.initial);
   const [availableTypes, setAvailableTypes] = useState<string[]>([]);
   const [extraProjects, setExtraProjects] = useState<Record<string, Project[]>>({});
   const pendingFiles = useRef(new Set<string>());
@@ -457,7 +461,7 @@ export default function ProjectMap() {
           points={context}
           zoom={zoom}
           styleFor={notAssessed ? contextOnlyStyle : contextStyle}
-          minRadius={notAssessed ? 2.4 : 0}
+          radius={notAssessed ? contextDotSize : undefined}
           onSelect={openProject}
         />
 
@@ -668,7 +672,23 @@ export default function ProjectMap() {
               ? "No satellite classification is available for these bridges. They are mapped as context; open any bridge for Wayback before/after imagery."
               : "No satellite classification is available for these projects. They are mapped as context."}
           </p>
-        ) : (
+        ) : null}
+        {!categoryError && !categoryLoading && notAssessed && (
+          <label className="mt-3 flex max-w-[210px] items-center gap-2 text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+            Dot size
+            <input
+              type="range"
+              min={CONTEXT_DOT.min}
+              max={CONTEXT_DOT.max}
+              step={CONTEXT_DOT.step}
+              value={contextDotSize}
+              onChange={(e) => setContextDotSize(Number(e.target.value))}
+              className="flex-1"
+              style={{ accentColor: "var(--color-accent)" }}
+            />
+          </label>
+        )}
+        {categoryError || categoryLoading || byCategory.length === 0 || notAssessed ? null : (
           <div className="mt-2 flex flex-col gap-1">
             {tierFilters(lang).map((opt) => {
               const active = tier === opt.value;
