@@ -13,25 +13,39 @@ from category_candidates import bridge_groups, completed_geocoded, new_roads  # 
 
 def test_new_road_shortlist_excludes_existing_and_mixed_work():
     descriptions = [
-        "Construction of Bypass Road", "Diversion road construction", "Road Opening",
-        "Repair of bypass road", "Rehabilitation of diversion road", "Bypass road resurfacing",
-        "Widening of bypass road", "Concreting of diversion road", "Bypass road improvement",
-        "Maintenance of bypass road", "Asphalt overlay on bypass", "Road construction",
-        "Construction of bypass road", None, "Diversionary works",
+        "Construction of Bypass Road",
+        "Diversion road construction",
+        "Road Opening",
+        "Repair of bypass road",
+        "Rehabilitation of diversion road",
+        "Bypass road resurfacing",
+        "Widening of bypass road",
+        "Concreting of diversion road",
+        "Bypass road improvement",
+        "Maintenance of bypass road",
+        "Asphalt overlay on bypass",
+        "Road construction",
+        "Construction of bypass road",
+        None,
+        "Diversionary works",
     ]
-    df = pd.DataFrame({
-        "description": descriptions,
-        "componentCategories": ["Roads"] * 12 + ["Bridges, Roads", "Roads", "Roads"],
-    })
+    df = pd.DataFrame(
+        {
+            "description": descriptions,
+            "componentCategories": ["Roads"] * 12 + ["Bridges, Roads", "Roads", "Roads"],
+        }
+    )
     assert new_roads(df).index.tolist() == [0, 1, 2]
 
 
 def test_completed_geocoded_rejects_invalid_locations_and_noncompleted():
-    df = pd.DataFrame({
-        "status": [" Completed "] * 6 + ["Not completed"],
-        "latitude": [14, 0, None, 91, 14, 14, 14],
-        "longitude": [121, 121, 121, 121, 0, "bad", 121],
-    })
+    df = pd.DataFrame(
+        {
+            "status": [" Completed "] * 6 + ["Not completed"],
+            "latitude": [14, 0, None, 91, 14, 14, 14],
+            "longitude": [121, 121, 121, 121, 0, "bad", 121],
+        }
+    )
     assert completed_geocoded(df).index.tolist() == [0]
 
 
@@ -49,23 +63,46 @@ def test_allowlist_keeps_string_ids_and_rejects_ineligible_ids(tmp_path):
 
 
 def test_bridge_groups_partition_exclusions_and_keep_mixed_components():
-    df = pd.DataFrame({
-        "contractId": list("abcdefghij"),
-        "description": [
-            "Construction of new bridge", "Construction of flyover",
-            "Repair and reconstruction of bridge", "Replacement of bridge",
-            "Construction of hanging bridge", "Construction of pedestrian foot bridge",
-            "Bridge lighting", "Construction of new bridge", None,
-            "Construction of interchange",
-        ],
-        "componentCategories": [
-            " Bridges ", "Roads, Bridges", "Bridges", "Bridges", "Bridges",
-            "Bridges", "Bridges", "Bridges and roads", "Bridges", "Bridges",
-        ],
-    })
+    df = pd.DataFrame(
+        {
+            "contractId": list("abcdefghij"),
+            "description": [
+                "Construction of new bridge",
+                "Construction of flyover",
+                "Repair and reconstruction of bridge",
+                "Replacement of bridge",
+                "Construction of hanging bridge",
+                "Construction of pedestrian foot bridge",
+                "Bridge lighting",
+                "Construction of new bridge",
+                None,
+                "Construction of interchange",
+            ],
+            "componentCategories": [
+                " Bridges ",
+                "Roads, Bridges",
+                "Bridges",
+                "Bridges",
+                "Bridges",
+                "Bridges",
+                "Bridges",
+                "Bridges and roads",
+                "Bridges",
+                "Bridges",
+            ],
+        }
+    )
     groups = bridge_groups(df)
     assert groups["All completed, geocoded bridge-component contracts"].index.tolist() == [
-        0, 1, 2, 3, 4, 5, 6, 8, 9,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
     ]
     assert groups["Remaining new-bridge candidates"]["contractId"].tolist() == ["a", "b", "j"]
     assert groups["Of those candidates: also a Roads component"]["contractId"].tolist() == ["b"]

@@ -12,12 +12,13 @@ certify neither independent inspection nor bridge geometry. Both road pilot repo
 use `kind: approved_road_pilot` and `release_artifact: false`, and cannot substitute
 for the official experiment artifacts below. The expanded pilot detected 0/3 known
 built held-out roads, which does not support a broad release. The batch is pilot-only;
-the committed public dataset and production thresholds are unchanged.
+the committed public dataset and production thresholds are unchanged. Additional
+source classes are mapped as unassessed context.
 
-Without `--release`, the bake retains the existing flood-control mapping, bridge
-context and exclusion of Roads-only contracts. The map explains unassessed categories
-and preserves a selected tier when moving through a context-only tab. The New roads
-tab appears only when released road records exist. Mixed assessed/context categories
+Without `--release`, the bake retains the flood-control mapping and shows all other
+supported infrastructure classes as unassessed context. The map explains unassessed categories
+and preserves a selected tier when moving through a context-only tab. Class tabs appear when the manifest includes their source records. Roads include both
+unassessed contracts and any explicitly released assessments. Mixed assessed/context categories
 show both counts and support a Not assessed filter. Empty categories show no-data
 text. Wayback comparisons remain available, and verify links honor `/ghostwatch`.
 
@@ -158,7 +159,8 @@ Run commands from the repository root with the project Python dependencies insta
 
 | Option | Default | Purpose |
 |---|---|---|
-| `--classification` | None | Current flood-control CSV from `calibrate_classifier.py`; missing files load no classifications |
+| `--classification` | `data/classification/flood_control.csv` | Current flood-control CSV; missing files abort unless `--allow-unclassified` is explicit |
+| `--allow-unclassified` | False | Permit a context-only bake when the classification CSV is missing |
 | `--parquet` | `data/raw/dpwh/dpwh_projects.parquet` | Source snapshot, resolved from the repository root by default |
 | `--release` | None | Release JSON; repeat once per active category |
 | `--preview-against` | `web/public/data` | Baseline for preservation checks and preview hashes |
@@ -183,11 +185,14 @@ directly to `web/public/data`. If previously assessed observations outside the s
 releases would be lost or changed, preparation fails: provide the current flood CSV
 and the complete active releases instead of silently erasing earlier assessments.
 
-The bake derives `projects.json`, `overview.json`, `charts.json` and `manifest.json`
-from one frame. It records release/source provenance and checks the coordinated counts
+The bake derives `highlights.json`, `context.json`, per-class context partitions, `overview.json`,
+`charts.json`, the contractor/flood summaries, the case gallery and `manifest.json`
+from one frame. The browser loads highlights first and context afterward; `manifest.map_files`
+indexes the complete coordinated release and preview dataset. Promotion validates and copies all
+manifest-listed files together, including both map splits. It records release/source provenance and checks the coordinated counts
 and file hashes. Totals describe all selected contracts; mapped counts describe valid
-coordinates. Unreleased bridges stay context; unrelated Roads contracts remain excluded.
-The original `--classification` behavior is preserved when no release is supplied.
+coordinates. Unreleased bridges stay context; unreleased road contracts stay context.
+Without releases, the bake defaults to the tracked flood classification CSV.
 That mode writes directly to `--out` and does not perform release preservation checks
 or create `preview.json`; omitting releases is not a way to rebuild an active release
 dataset safely.

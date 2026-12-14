@@ -71,7 +71,7 @@ def download(dest: Path) -> Path:
     if digest != entry["sha256"]:
         raise SystemExit(f"SHA-256 mismatch for {entry['file']}: {digest} != {entry['sha256']}")
     dest.write_bytes(blob)
-    print(f"Downloaded {entry['file']} ({len(blob)/1e6:.1f} MB), sha256 ok")
+    print(f"Downloaded {entry['file']} ({len(blob) / 1e6:.1f} MB), sha256 ok")
     return dest
 
 

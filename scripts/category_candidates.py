@@ -65,13 +65,18 @@ def bridge_groups(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     existing = text.str.contains(BRIDGE_EXISTING)
     replacement = ~existing & text.str.contains(BRIDGE_REPLACEMENT)
     new = (
-        ~existing & ~replacement & text.str.contains(BRIDGE_NEW)
+        ~existing
+        & ~replacement
+        & text.str.contains(BRIDGE_NEW)
         & text.str.contains(BRIDGE_STRUCTURE)
     )
     pedestrian = new & text.str.contains(BRIDGE_PEDESTRIAN)
     candidates = bridge.loc[new & ~pedestrian]
-    road_component = candidates["componentCategories"].str.casefold().str.split(",").map(
-        lambda parts: "roads" in {p.strip() for p in parts}
+    road_component = (
+        candidates["componentCategories"]
+        .str.casefold()
+        .str.split(",")
+        .map(lambda parts: "roads" in {p.strip() for p in parts})
     )
     return {
         "All completed, geocoded bridge-component contracts": bridge,

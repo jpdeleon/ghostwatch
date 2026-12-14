@@ -234,10 +234,10 @@ def test_reviewed_release_applies_direct_tiers_and_retains_context(tmp_path, cat
         assert row.verification_status == project["tier"]
         assert pd.isna(row.absence_score)  # never use flood cutoffs for release tiers
     assert rows.loc["f000", "verification_status"] == "VERIFIED"
-    assert "x000" not in rows.index  # unrelated Roads contract remains excluded
+    assert rows.loc["x000", "verification_status"] == "UNVERIFIED"  # unrelated road is context
     if category == "new_roads":
         assert rows.loc["b000", "verification_status"] == "UNVERIFIED"
-        assert int(frame.project_type.eq("ROAD").sum()) == 6
+        assert int(frame.project_type.eq("ROAD").sum()) == 7
     features = bake.build_geojson(frame)["data"]["features"]
     assert any(
         row["properties"].get("assessment", {}).get("release_id")
@@ -324,7 +324,7 @@ def test_multiple_releases_and_duplicate_category_rejection(tmp_path):
 def test_no_release_defaults_and_empty_data(tmp_path):
     _, parquet, _ = bundle(tmp_path / "bundle", "new_roads")
     frame = bake.build_frame({}, parquet=parquet)
-    assert set(frame.project_type) == {"FLOOD_CONTROL", "BRIDGE"}
+    assert set(frame.project_type) == {"FLOOD_CONTROL", "BRIDGE", "ROAD"}
     assert frame.verification_status.eq("UNVERIFIED").all()
     assert "assessment" not in frame
     empty = tmp_path / "empty.parquet"
@@ -338,7 +338,12 @@ def test_no_release_defaults_and_empty_data(tmp_path):
 def make_dataset(path, frame, releases=None):
     path.mkdir()
     data = {
-        "projects.json": bake.build_geojson(frame),
+        "highlights.json": bake.build_geojson(
+            frame[frame.verification_status.isin(bake.HIGHLIGHT_TIERS)]
+        ),
+        "context.json": bake.build_geojson(
+            frame[~frame.verification_status.isin(bake.HIGHLIGHT_TIERS)]
+        ),
         "overview.json": bake.build_overview(frame, {}),
         "charts.json": bake.build_charts(frame),
     }
@@ -347,6 +352,7 @@ def make_dataset(path, frame, releases=None):
         path / "manifest.json",
         {
             "sha256": hashes,
+            "map_files": {"highlights.json": [], "context.json": []},
             "assessment_releases": [r.provenance for r in releases or []],
             **{
                 key: data["overview.json"]["data"][key]
@@ -372,7 +378,7 @@ def test_preview_promotion_preserves_assets_and_rolls_back_exactly(tmp_path):
     before = preview.tree_hashes(target)
     make_dataset(staged, bake.build_frame({}, accepted, parquet), accepted)
     report = preview.make_preview(staged, target)
-    assert len(report["added_ids"]) == 6
+    assert report["added_ids"] == []
     assert report["after"]["tiers"]["NOT_VISIBLE"] == 1
     bake.write_json(staged / "preview.json", report)
     backup = tmp_path / "backup"
@@ -422,7 +428,7 @@ def test_cli_validates_bakes_previews_promotes_and_rolls_back(tmp_path):
     bridges, _, _ = bundle(tmp_path / "bridges", "bridges", parquet)
     target, staged, backup = tmp_path / "target", tmp_path / "preview", tmp_path / "backup"
     cli("assessment_release.py", "validate", roads, "--parquet", parquet)
-    cli("bake_projects.py", "--parquet", parquet, "--out", target)
+    cli("bake_projects.py", "--parquet", parquet, "--out", target, "--allow-unclassified")
     original = preview.tree_hashes(target)
     cli(
         "bake_projects.py",
@@ -438,11 +444,11 @@ def test_cli_validates_bakes_previews_promotes_and_rolls_back(tmp_path):
         bridges,
     )
     report = json.loads((staged / "preview.json").read_text())
-    assert report["after"]["mapped"] == 13 and report["before"]["mapped"] == 7
+    assert report["after"]["mapped"] == 14 and report["before"]["mapped"] == 14
     assert report["after"]["tiers"]["NOT_VISIBLE"] == 2
     manifest = json.loads((staged / "manifest.json").read_text())
     overview = json.loads((staged / "overview.json").read_text())["data"]
-    assert manifest["total_projects"] == overview["total_projects"] == 13
+    assert manifest["total_projects"] == overview["total_projects"] == 14
     assert manifest["assessed_count"] == overview["assessed_count"] == 10
     assert len(manifest["assessment_releases"]) == 2
     assert preview.tree_hashes(target) == original
@@ -517,3 +523,28 @@ def test_release_preview_cannot_silently_remove_existing_flood_tiers(tmp_path):
     assert result.returncode != 0 and "Existing assessments would be lost" in result.stderr
     assert not staged.exists()
     assert preview.tree_hashes(target) == before
+
+
+def test_source_classification_never_applies_flood_tiers_to_new_classes(tmp_path):
+    _, parquet, _ = bundle(tmp_path / "bundle", "new_roads")
+    source = pd.read_parquet(parquet)
+    additions = []
+    for pid, component in [
+        ("building", "Buildings and Facilities"),
+        ("water", "Water Provision and Storage"),
+        ("sewerage", "Septage and Sewerage Plants"),
+    ]:
+        row = source.iloc[0].to_dict()
+        row.update(contractId=pid, componentCategories=component)
+        additions.append(row)
+    pd.concat([source, pd.DataFrame(additions)], ignore_index=True).to_parquet(parquet)
+    classification = {
+        pid: {"change_class": "construction_detected", "ndbi_d": 0.4, "ndvi_d": -0.4}
+        for pid in ["f000", "r000", "building", "water", "sewerage"]
+    }
+    frame = bake.build_frame(classification, parquet=parquet).set_index("id")
+    assert frame.loc["f000", "verification_status"] == "VERIFIED"
+    assert set(frame.loc[["r000", "building", "water", "sewerage"], "verification_status"]) == {
+        "UNVERIFIED"
+    }
+    assert frame.loc[["r000", "building", "water", "sewerage"], "absence_score"].isna().all()

@@ -78,6 +78,7 @@ def test_partial_construction_is_amber_not_red():
 
 # --- work type from componentCategories (category is often a budget label) ---
 
+
 def test_work_type_pure_flood_is_classified():
     assert bp.work_type("Flood Control and Drainage") == ("FLOOD_CONTROL", True)
 
@@ -94,9 +95,28 @@ def test_work_type_mixed_flood_roads_is_context_flood():
     assert bp.work_type("Flood Control and Drainage, Roads") == ("FLOOD_CONTROL", False)
 
 
-def test_work_type_roads_only_is_excluded():
-    assert bp.work_type("Roads") == (None, False)
+def test_work_type_roads_only_is_context():
+    assert bp.work_type("Roads") == ("ROAD", False)
+
+
+def test_additional_source_classes_are_context():
+    for source, kind in [
+        ("Buildings and Facilities", "BUILDING"),
+        ("Water Provision and Storage", "WATER_SUPPLY"),
+        ("Septage and Sewerage Plants", "WASTEWATER"),
+        ("Buildings and Facilities, Roads", "BUILDING"),
+    ]:
+        assert bp.work_type(source) == (kind, False)
 
 
 def test_work_type_missing_is_excluded():
     assert bp.work_type(None) == (None, False)
+
+
+def test_missing_source_locations_serialize_as_empty_strings():
+    import json
+
+    for value in [None, float("nan")]:
+        location = {"region": value, "province": value}
+        assert bp.region_of(location) == bp.province_of(location) == ""
+        json.dumps({"region": bp.region_of(location)}, allow_nan=False)

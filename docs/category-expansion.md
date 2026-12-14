@@ -101,8 +101,7 @@ not a completed full-sample evaluation or support for a broad road release.
 The [reviewed release workflow](experiments/map-integration.md) now connects either
 experiment to explicit scientific acceptance, per-project decisions, a coordinated
 bake preview, promotion and rollback. Reports alone never activate tiers. No real
-approved releases are included; without one, roads remain excluded and bridges
-remain context.
+approved releases are included; without one, roads and bridges remain unassessed context.
 
 ## Suggested order
 
