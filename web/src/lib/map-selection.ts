@@ -10,6 +10,7 @@ export function categoryFilters(projects: Project[], availableTypes: string[] = 
   for (const [value, label] of [
     ["ROAD", "Roads"], ["BUILDING", "Buildings & facilities"],
     ["WATER_SUPPLY", "Water supply & storage"], ["WASTEWATER", "Sewerage plants"],
+    ["SEAPORT", "Ports & causeways"],
   ]) {
     if (available.has(value)) filters.push({ label, value });
   }

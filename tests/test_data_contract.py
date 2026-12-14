@@ -66,6 +66,7 @@ def test_manifest_lists_all_baked_files():
     assert set(manifest["sha256"]) == {
         "highlights.json",
         "context-road.json",
+        "context-seaport.json",
         "context-building.json",
         "context-water_supply.json",
         "context-wastewater.json",
