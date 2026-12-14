@@ -9,7 +9,7 @@ export const VERIFICATION_COLORS: Record<string, string> = {
 
 export const VERIFICATION_LABELS: Record<string, string> = {
   VERIFIED: "Construction visible",
-  PARTIAL: "Partial change",
+  PARTIAL: "Partial signal",
   INCONCLUSIVE: "No clear change",
   NOT_VISIBLE: "No construction visible",
   UNVERIFIED: "Not yet checked",
@@ -31,6 +31,7 @@ export const PROJECT_TYPE_COLORS: Record<string, string> = {
   BUILDING: "#3fb950",
   FLOOD_CONTROL: "#5eead4",
   WATER_SUPPLY: "#34d399",
+  WASTEWATER: "#768d87",
   SEAPORT: "#2dd4bf",
   AIRPORT: "#8b94f0",
   MULTI_PURPOSE: "#3fb950",

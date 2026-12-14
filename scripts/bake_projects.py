@@ -25,7 +25,7 @@ prompt to look, never proof a project is missing.
 
 No mock data. Default flood-control tiers come from real Sentinel-2 deltas computed
 by scripts/calibrate_classifier.py (-> classification CSV). Without --release,
-bridges and mixed contracts remain context and Roads-only contracts are excluded.
+all infrastructure classes beyond pure flood control remain unassessed context.
 Repeat --release for complete active reviewed road/bridge bundles, using the current
 flood CSV. Release bakes require a new --out preview directory; --preview-against
 selects the baseline (default web/public/data). --parquet overrides the source.
@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -55,7 +56,7 @@ OUT = ROOT / "web" / "public" / "data"
 # label ("GAA 2025 OO-2") or a combined one, which hid thousands of real flood-control
 # and bridge contracts. Only pure flood-control contracts get colored tiers (footprints
 # Sentinel-2 can resolve); bridges and mixed contracts stay context unless a
-# separately reviewed release supplies tiers. Roads need an explicit release.
+# separately reviewed release supplies tiers. Other classes remain context.
 FLOOD = "flood control and drainage"
 BRIDGES = "bridges"
 CLASSIFIED_COMPONENTS = {FLOOD}
@@ -74,6 +75,103 @@ DISCLAIMER = (
     "closer, never proof a project is missing; many genuinely-built projects are below "
     "clean optical detection. Every read needs ground-truth investigation. Figures from "
     "the public DPWH record."
+)
+
+# --- Revoked-licence layer -------------------------------------------------
+#
+# PCAB Resolution 075, series of 2025, dated 2025-09-01, revoked the contractor
+# licences of nine firms that Cezarah "Sarah" Discaya named as hers at a Senate
+# blue ribbon hearing. Those nine firms hold contracts in the DPWH transparency
+# record, so the public can ask what the satellite saw at those sites.
+#
+# The join runs on the PCAB registration number in the contractor string, never
+# on the name and never on the "[REVOKED]" marker:
+#   - The registration number is unique and survives a name change.
+#   - A joint venture reads "FIRM A (111) / FIRM B (222)", so a number match
+#     credits both partners.
+#   - The "[REVOKED]" marker is a CURRENT registry status stamped backward onto
+#     every historical row, and DPWH does not apply it evenly. Elite (49128) and
+#     YPR (45002) carry no marker at all, though PCAB revoked both.
+#
+# A revoked licence is an administrative act about a firm. It says nothing about
+# any one project, and the page must never imply that it does.
+PCAB_RESOLUTION = "PCAB Resolution 075, s. 2025 (2025-09-01)"
+REVOKED_FIRMS = {
+    "38958": "Alpha & Omega Gen. Contractor & Development Corp.",
+    "39196": "St. Timothy Construction Corporation",
+    "31762": "St. Gerrard Construction Gen. Contractor & Development Corp.",
+    "40908": "St. Matthew Gen. Contractor & Development Corp.",
+    "45914": "Great Pacific Builders and Gen. Contractor Inc.",
+    "49129": "Amethyst Horizon Builders and Gen. Contractor and Development Corp.",
+    "52351": "Way Maker General Contractor OPC",
+    "49128": "Elite General Contractor and Development Corp.",
+    "45002": "YPR Gen. Contractor and Construction Supply Inc.",
+}
+PCAB_ID_RE = re.compile(r"\((?:\[REVOKED\]\s*)?(\d+)\)")
+
+REVOKED_DISCLAIMER = (
+    "PCAB revoked these nine contractor licences on 2025-09-01 (Resolution 075, s. 2025). "
+    "That is an administrative act about a firm, and it is not a finding about any one "
+    "project on this page. The satellite reads carry the same meaning they carry on the "
+    "map: no construction visible is a prompt to look closer, never proof a project is "
+    "missing. Contract records come from the public DPWH transparency dataset."
+)
+
+# --- August 2026 flood districts -------------------------------------------
+#
+# PAGASA put the southwest monsoon over Regions I and II, Abra and Zambales from
+# 06 to 13 August 2026, and PhilSA mapped the flood extent from Sentinel-1 on 06
+# and 09 August. These are the DPWH engineering districts that sit inside that
+# coverage, so a reader can ask what the satellite saw at flood-control sites in
+# the places that just flooded.
+#
+# The match is ADMINISTRATIVE, never spatial. A site qualifies because its DPWH
+# engineering district sits in a province a source names, and nothing here tests
+# its coordinates against the mapped water. The page says so under its own tiles.
+#
+# The overlap is geographic, and it is NOT a claim that any project failed.
+# Engineers build flood-control works to a return-period design standard, and a
+# 200 mm day beats most of them by design. A dike also moves water downstream on
+# purpose.
+FLOOD_EVENT = {
+    "name": "Southwest monsoon (habagat), 06-13 August 2026",
+    "start": "2026-08-06",
+    "end": "2026-08-13",
+    # PhilSA posted this on 11 August 2026. Philippine storm names cycle every
+    # four years, so "Maymay" in the URL is Maymay (Kujira) of August 2026, not
+    # the 2022 depression of the same name.
+    "source": "PAGASA advisories; PhilSA Sentinel-1 flood extents, 06 and 09 August 2026",
+    "source_url": (
+        "https://philsa.gov.ph/news/satellite-data-show-flood-extents-in-regions-1-and-2-"
+        "due-to-tropical-storm-maymay-and-habagat/"
+    ),
+}
+# Only provinces a cited source names. PhilSA mapped Regions 1 and 2 plus parts
+# of Abra and Zambales; PAGASA and the news coverage named Benguet, where the
+# landslide deaths happened. Kalinga, Apayao and Mountain Province sit in the
+# same region as Abra and Benguet, and no source puts the water there, so they
+# came off this list.
+FLOOD_DISTRICT_PATTERN = re.compile(
+    r"\b(?:Ilocos Norte|Ilocos Sur|La Union|Pangasinan|Abra|Benguet|Zambales|"
+    r"Cagayan|Isabela|Nueva Vizcaya|Quirino)\b",
+    re.IGNORECASE,
+)
+# The province names above repeat elsewhere in the country, so the name alone
+# picked up Cagayan de Oro City (Region X) and Isabela City (Region IX), both a
+# thousand kilometres from this weather. A district has to sit in one of the
+# regions the monsoon actually covered.
+FLOOD_REGIONS = {
+    "Region I",
+    "Region II",
+    "Region III",
+    "Cordillera Administrative Region",
+}
+FLOOD_DISCLAIMER = (
+    "These districts sit inside the area PAGASA and PhilSA reported as flooded between 06 "
+    "and 13 August 2026. The overlap is geographic. It is not a claim that any project "
+    "failed: engineers build flood-control works to a return-period standard, a 200 mm day "
+    "beats most of them by design, and a dike moves water downstream on purpose. The "
+    "satellite reads here answer whether construction is visible, never whether it worked."
 )
 
 _STATUS_MAP = {
@@ -128,11 +226,13 @@ def date_str(val: object) -> str | None:
 
 
 def region_of(loc: object) -> str:
-    return loc.get("region", "") if isinstance(loc, dict) else ""
+    value = loc.get("region") if isinstance(loc, dict) else None
+    return value if isinstance(value, str) else ""
 
 
 def province_of(loc: object) -> str:
-    return loc.get("province", "") if isinstance(loc, dict) else ""
+    value = loc.get("province") if isinstance(loc, dict) else None
+    return value if isinstance(value, str) else ""
 
 
 def work_type(components: object) -> tuple[str | None, bool]:
@@ -144,6 +244,14 @@ def work_type(components: object) -> tuple[str | None, bool]:
         return "BRIDGE", False
     if FLOOD in parts:
         return "FLOOD_CONTROL", False
+    for component, kind in {
+        "buildings and facilities": "BUILDING",
+        "water provision and storage": "WATER_SUPPLY",
+        "septage and sewerage plants": "WASTEWATER",
+        "roads": "ROAD",
+    }.items():
+        if component in parts:
+            return kind, False
     return None, False
 
 
@@ -190,8 +298,10 @@ def tier_for(
 
 
 def load_classification(path: Path | None) -> dict[str, dict]:
-    if not path or not path.exists():
+    if not path:
         return {}
+    if not path.exists():
+        raise SystemExit(f"Classification CSV not found: {path}")
     df = pd.read_csv(path, dtype={"contractId": str})
     out: dict[str, dict] = {}
     for r in df.itertuples():
@@ -232,8 +342,8 @@ def build_frame(
     sub = df[df["project_type"].notna()].copy()
 
     sub["id"] = sub["contractId"].astype(str)
-    sub["title"] = sub["description"].astype(str).str.strip()
-    sub["contractor"] = sub["contractor"].astype(str).str.strip()
+    sub["title"] = sub["description"].fillna("").astype(str).str.strip()
+    sub["contractor"] = sub["contractor"].fillna("").astype(str).str.strip()
     sub["contract_amount"] = pd.to_numeric(sub["budget"], errors="coerce")
     sub["region"] = sub["location"].map(region_of)
     sub["district"] = sub["location"].map(province_of)
@@ -279,6 +389,12 @@ def envelope(data, meta=None, disclaimer=True) -> dict:
     if disclaimer:
         out["disclaimer"] = DISCLAIMER
     return out
+
+
+# Tiers that always render on the map (the product) vs. the faint backdrop.
+# Split into separate files so the browser paints the verdicts in well under a
+# second and parses the 5x-larger context field off the critical path.
+HIGHLIGHT_TIERS = {"NOT_VISIBLE", "VERIFIED", "PARTIAL"}
 
 
 def build_geojson(df: pd.DataFrame) -> dict:
@@ -434,11 +550,295 @@ def build_charts(df: pd.DataFrame) -> dict:
     )
 
 
+def pcab_ids(contractor: object) -> set[str]:
+    """Registration numbers in a contractor string, including a joint venture."""
+    return set(PCAB_ID_RE.findall(str(contractor or "")))
+
+
+def build_contractors(full: pd.DataFrame, df: pd.DataFrame) -> dict:
+    """Portfolio and satellite reads for the nine firms PCAB struck off.
+
+    `full` is the whole DPWH record, because a firm's portfolio spans every
+    category. `df` is the baked frame, so it carries the tier each flood-control
+    or bridge site reads at.
+    """
+    ids = full["contractor"].map(pcab_ids)
+    full = full.assign(_pcab=ids)
+    tier_by_id = dict(zip(df["id"], df["verification_status"]))
+    amount_by_id = dict(zip(df["id"], df["contract_amount"]))
+
+    firms = []
+    for pcab, name in REVOKED_FIRMS.items():
+        rows = full[full["_pcab"].map(lambda s, p=pcab: p in s)]
+        if rows.empty:
+            continue
+        # Completed only, the same boundary /floods uses. The card is headed
+        # "Completed flood-control sites", and an ongoing project reading
+        # construction_detected would otherwise land under that heading.
+        completed = rows["status"].map(norm_status) == "COMPLETED"
+        flood = rows[
+            rows["componentCategories"].map(
+                lambda value: work_type(value) == ("FLOOD_CONTROL", True)
+            )
+            & completed
+        ]
+        budget = pd.to_numeric(rows["budget"], errors="coerce")
+        flood_budget = pd.to_numeric(flood["budget"], errors="coerce")
+
+        tiers: dict[str, int] = {}
+        projects = []
+        for r in flood.itertuples():
+            pid = str(r.contractId)
+            tier = tier_by_id.get(pid)
+            if tier is None:
+                continue
+            tiers[tier] = tiers.get(tier, 0) + 1
+            if tier in HIGHLIGHT_TIERS:
+                projects.append(
+                    {
+                        "id": pid,
+                        "title": str(r.description).strip(),
+                        "verification_status": tier,
+                        "contract_amount": num_or_none(amount_by_id.get(pid)),
+                        "region": region_of(r.location),
+                        "district": province_of(r.location),
+                    }
+                )
+        projects.sort(key=lambda p: p["contract_amount"] or 0, reverse=True)
+        not_visible_value = sum(
+            p["contract_amount"] or 0 for p in projects if p["verification_status"] == "NOT_VISIBLE"
+        )
+
+        firms.append(
+            {
+                "pcab_id": pcab,
+                "name": name,
+                "contracts": int(len(rows)),
+                "value": float(budget.fillna(0).sum()),
+                "flood_control_contracts": int(len(flood)),
+                "flood_control_value": float(flood_budget.fillna(0).sum()),
+                # UNVERIFIED means the imagery could not be read at all, so those
+                # rows are not assessed. Counting them made the card claim 1,397
+                # sites checked when 918 were.
+                "assessed": int(sum(v for k, v in tiers.items() if k != "UNVERIFIED")),
+                "tiers": tiers,
+                "not_visible_value": float(not_visible_value),
+                # The registry marker is missing on some rows, so record whether
+                # DPWH stamped this firm at all. The join never depends on it.
+                "marked_revoked_in_record": bool(
+                    rows["contractor"].astype(str).str.contains(r"\[REVOKED\]", regex=True).any()
+                ),
+                "projects": projects,
+            }
+        )
+    firms.sort(key=lambda f: f["value"], reverse=True)
+
+    # Every total counts each contract ONCE. A joint venture puts one contract on
+    # two firm cards, which is right per firm and wrong in a sum: summing the
+    # cards gave 4,272 contracts against 4,253 real ones, and reported 1,397
+    # flood-control sites checked out of 1,386 that exist.
+    all_ids = set(REVOKED_FIRMS)
+    matched = full[full["_pcab"].map(lambda s: bool(s & all_ids))]
+    mflood = matched[
+        matched["componentCategories"]
+        .map(lambda value: work_type(value) == ("FLOOD_CONTROL", True))
+        .astype(bool)
+        & (matched["status"].map(norm_status) == "COMPLETED")
+    ]
+    seen_tiers: dict[str, int] = {}
+    seen_nv_value = 0.0
+    for pid in {str(c) for c in mflood["contractId"]}:
+        tier = tier_by_id.get(pid)
+        if tier is None:
+            continue
+        seen_tiers[tier] = seen_tiers.get(tier, 0) + 1
+        if tier == "NOT_VISIBLE":
+            seen_nv_value += num_or_none(amount_by_id.get(pid)) or 0.0
+    assessed = sum(v for k, v in seen_tiers.items() if k != "UNVERIFIED")
+
+    # The number that decides whether this page is fair. Without it a reader takes
+    # the red count as evidence against these firms, and the comparison does not
+    # support that. Computed here so no one has to trust a hand-typed rate.
+    site = df[(df["project_type"] == "FLOOD_CONTROL") & (df["status"] == "COMPLETED")]
+    site_nv = int((site["verification_status"] == "NOT_VISIBLE").sum())
+    site_assessed = int(
+        site["verification_status"]
+        .isin(["VERIFIED", "NOT_VISIBLE", "PARTIAL", "INCONCLUSIVE"])
+        .sum()
+    )
+    totals = {
+        "firms": len(firms),
+        "contracts": int(len(matched)),
+        "value": float(pd.to_numeric(matched["budget"], errors="coerce").fillna(0).sum()),
+        "flood_control_contracts": int(len(mflood)),
+        "flood_control_value": float(
+            pd.to_numeric(mflood["budget"], errors="coerce").fillna(0).sum()
+        ),
+        "assessed": assessed,
+        "not_visible": seen_tiers.get("NOT_VISIBLE", 0),
+        "verified": seen_tiers.get("VERIFIED", 0),
+        "not_visible_value": seen_nv_value,
+        "baseline": {
+            "firm_not_visible_rate": round(seen_tiers.get("NOT_VISIBLE", 0) / assessed, 4)
+            if assessed
+            else 0.0,
+            "site_not_visible_rate": round(site_nv / site_assessed, 4) if site_assessed else 0.0,
+            "firm_verified_rate": round(seen_tiers.get("VERIFIED", 0) / assessed, 4)
+            if assessed
+            else 0.0,
+            "site_verified_rate": round(
+                int((site["verification_status"] == "VERIFIED").sum()) / site_assessed, 4
+            )
+            if site_assessed
+            else 0.0,
+        },
+    }
+    return envelope(
+        {"source": PCAB_RESOLUTION, "totals": totals, "firms": firms},
+        disclaimer=False,
+    ) | {"disclaimer": REVOKED_DISCLAIMER}
+
+
+def build_flood_districts(df: pd.DataFrame) -> dict:
+    """Flood-control sites inside the districts the August 2026 habagat hit."""
+    # Completed only. The page says "completed flood-control site" and the method
+    # only means anything for one: a project that has not been built yet shows no
+    # construction because it is not built. Counting every status put 990 ongoing
+    # and 12 terminated or not-started sites behind that noun.
+    fc = df[(df["project_type"] == "FLOOD_CONTROL") & (df["status"] == "COMPLETED")]
+    hit = fc[
+        fc["district"].fillna("").str.contains(FLOOD_DISTRICT_PATTERN)
+        & fc["region"].isin(FLOOD_REGIONS)
+    ]
+
+    districts = []
+    for name, g in hit.groupby("district"):
+        counts = g["verification_status"].value_counts().to_dict()
+        nv = g[g["verification_status"] == "NOT_VISIBLE"]
+        districts.append(
+            {
+                "district": name,
+                "region": g["region"].mode().iat[0] if not g["region"].mode().empty else "",
+                "projects": int(len(g)),
+                "not_visible": int(len(nv)),
+                "verified": int(counts.get("VERIFIED", 0)),
+                "partial": int(counts.get("PARTIAL", 0)),
+                "not_visible_value": float(nv["contract_amount"].fillna(0).sum()),
+                "sites": [
+                    {
+                        "id": r.id,
+                        "title": r.title,
+                        "contractor": r.contractor,
+                        "contract_amount": num_or_none(r.contract_amount),
+                        "verification_status": r.verification_status,
+                        "lat": num_or_none(r.lat),
+                        "lng": num_or_none(r.lng),
+                    }
+                    for r in nv.itertuples()
+                ],
+            }
+        )
+    districts.sort(key=lambda d: d["not_visible"], reverse=True)
+
+    totals = {
+        "districts": len(districts),
+        "projects": int(len(hit)),
+        "not_visible": sum(d["not_visible"] for d in districts),
+        "verified": sum(d["verified"] for d in districts),
+        "partial": sum(d["partial"] for d in districts),
+        "not_visible_value": sum(d["not_visible_value"] for d in districts),
+    }
+    return envelope(
+        {"event": FLOOD_EVENT, "totals": totals, "districts": districts},
+        disclaimer=False,
+    ) | {"disclaimer": FLOOD_DISCLAIMER}
+
+
+def build_cases(df: pd.DataFrame, showcase: dict[str, dict]) -> dict:
+    """The satellite case gallery, joined to the baked project record.
+
+    scripts/bake_satellite.py writes the GEE reads; this pins each one to the
+    contract record so a case shows the same contractor, region and money the
+    map shows.
+    """
+    by_id = df.set_index("id")
+    cases = []
+    for pid, r in showcase.items():
+        proj = by_id.loc[pid] if pid in by_id.index else None
+        cases.append(
+            {
+                "project_id": pid,
+                "project_title": (proj["title"] if proj is not None else r.get("title", pid)),
+                "contractor": (proj["contractor"] if proj is not None else None),
+                "contract_amount": (
+                    num_or_none(proj["contract_amount"]) if proj is not None else None
+                ),
+                "region": (proj["region"] if proj is not None else None),
+                "district": (proj["district"] if proj is not None else None),
+                "project_type": (proj["project_type"] if proj is not None else None),
+                "before_date": r["before_date"],
+                "after_date": r["after_date"],
+                "ndbi_change": r["ndbi_change"],
+                "ndvi_change": r["ndvi_change"],
+                "bsi_change": r["bsi_change"],
+                "classification": r["classification"],
+                # What this project's marker reads on the map. The gallery
+                # re-measures each site on its own, so the two can land one tier
+                # apart on a borderline read. Carrying both lets the card say so
+                # instead of quietly contradicting the marker next to it.
+                "map_tier": (proj["verification_status"] if proj is not None else None),
+                "confidence": r["confidence"],
+                "is_limit_case": bool(r.get("is_limit_case", False)),
+                "data_source": r.get("data_source", "optical"),
+                "satellite_url_before": f"/data/tiles/{pid}/before_rgb.png",
+                "satellite_url_after": f"/data/tiles/{pid}/after_rgb.png",
+            }
+        )
+    # Lead with the tier the map leads with, then the clearest read inside it.
+    order = {"NOT_VISIBLE": 0, "VERIFIED": 1, "PARTIAL": 2, "INCONCLUSIVE": 3}
+    cases.sort(key=lambda c: (order.get(c["classification"], 9), -c["confidence"]))
+    return {
+        "data": cases,
+        "pagination": {
+            "page": 1,
+            "per_page": max(len(cases), 1),
+            "total": len(cases),
+            "total_pages": 1,
+        },
+    }
+
+
+def prune_orphan_tiles(live_ids: set[str], output: Path = OUT) -> None:
+    """Delete tile folders no case points at any more.
+
+    A gallery rebake leaves the previous run's PNGs behind. They are committed,
+    so they stay in the repo and in the deploy forever, reachable by nothing.
+    """
+    tiles = output / "tiles"
+    if not tiles.is_dir():
+        return
+    removed = 0
+    for child in sorted(tiles.iterdir()):
+        if child.is_dir() and child.name not in live_ids:
+            for f in child.iterdir():
+                f.unlink()
+            child.rmdir()
+            removed += 1
+    if removed:
+        print(f"  pruned {removed} tile folders with no case pointing at them")
+
+
 def write_json(path: Path, obj: dict) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     path.write_text(text)
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def projects_by_type(projects: dict) -> dict:
+    from collections import Counter
+
+    return Counter(row["properties"]["project_type"] for row in projects["data"]["features"])
 
 
 def main() -> None:
@@ -454,13 +854,32 @@ def main() -> None:
     )
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--preview-against", type=Path, default=OUT)
+    ap.add_argument(
+        "--allow-unclassified",
+        action="store_true",
+        help="Permit baking with no classification CSV (every project reads UNVERIFIED). "
+        "Without this flag a missing classification aborts so an all-grey map cannot "
+        "ship by accident.",
+    )
     args = ap.parse_args()
     if not args.parquet.exists():
         raise SystemExit(f"Parquet not found: {args.parquet}")
     if args.release and (args.out.resolve() == OUT.resolve() or args.out.exists()):
         raise ValueError("Release bakes require a new preview directory via --out")
 
-    classification = load_classification(Path(args.classification) if args.classification else None)
+    cls_path = (
+        Path(args.classification)
+        if args.classification
+        else ROOT / "data" / "classification" / "flood_control.csv"
+    )
+    if not cls_path.exists():
+        if not args.allow_unclassified:
+            raise SystemExit(
+                f"Classification CSV not found: {cls_path}\n"
+                "Refusing to bake an all-UNVERIFIED dataset. Pass --allow-unclassified to override."
+            )
+        cls_path = None
+    classification = load_classification(cls_path)
     releases = load_releases(args.release, args.parquet)
     df = build_frame(classification, releases, args.parquet)
     if releases:
@@ -493,15 +912,71 @@ def main() -> None:
         f"value: ₱{nv['contract_amount'].fillna(0).sum() / 1e9:.1f}B"
     )
 
+    if len(df) == 0:
+        raise SystemExit("Bake produced 0 projects — refusing to write.")
+    if not releases and not args.allow_unclassified and classification and len(nv) == 0:
+        raise SystemExit("Classification provided but 0 NOT_VISIBLE projects — refusing to write.")
+
+    highlights_df = df[df["verification_status"].isin(HIGHLIGHT_TIERS)]
+    context_df = df[~df["verification_status"].isin(HIGHLIGHT_TIERS)]
+
     output = args.out
     output.mkdir(parents=True, exist_ok=True)
     hashes = {}
     projects, overview = build_geojson(df), build_overview(df, classification)
     if releases:
         overview["data"]["with_coordinates"] = projects["meta"]["feature_count"]
-    hashes["projects.json"] = write_json(output / "projects.json", projects)
     hashes["overview.json"] = write_json(output / "overview.json", overview)
     hashes["charts.json"] = write_json(output / "charts.json", build_charts(df))
+    hashes["highlights.json"] = write_json(output / "highlights.json", build_geojson(highlights_df))
+    # Keep each source class separate: the complete context map exceeds GitHub's
+    # per-file limit and is unnecessary when viewing just one infrastructure class.
+    map_files = {"highlights.json": sorted(highlights_df["project_type"].unique())}
+    core = context_df[context_df["project_type"].isin(["FLOOD_CONTROL", "BRIDGE"])]
+    hashes["context.json"] = write_json(output / "context.json", build_geojson(core))
+    map_files["context.json"] = ["FLOOD_CONTROL", "BRIDGE"]
+    for kind, group in context_df[
+        ~context_df["project_type"].isin(["FLOOD_CONTROL", "BRIDGE"])
+    ].groupby("project_type"):
+        name = f"context-{kind.lower()}.json"
+        hashes[name] = write_json(output / name, build_geojson(group))
+        map_files[name] = [kind]
+    legacy = output / "projects.json"
+    if legacy.exists():
+        legacy.unlink()
+
+    full = pd.read_parquet(args.parquet)
+    contractors = build_contractors(full, df)
+    hashes["contractors.json"] = write_json(output / "contractors.json", contractors)
+    ct = contractors["data"]["totals"]
+    print(
+        f"Revoked firms: {ct['firms']}  contracts: {ct['contracts']}  "
+        f"value: ₱{ct['value'] / 1e9:.1f}B  assessed: {ct['assessed']}  "
+        f"no construction visible: {ct['not_visible']}"
+    )
+
+    floods = build_flood_districts(df)
+    hashes["flood_districts.json"] = write_json(output / "flood_districts.json", floods)
+    ft = floods["data"]["totals"]
+    print(
+        f"Flood districts: {ft['districts']}  flood-control sites: {ft['projects']}  "
+        f"no construction visible: {ft['not_visible']}"
+    )
+
+    showcase = load_showcase()
+    if showcase:
+        cases = build_cases(df, showcase)
+        hashes["cases.json"] = write_json(output / "cases.json", cases)
+        by_tier: dict[str, int] = {}
+        for c in cases["data"]:
+            by_tier[c["classification"]] = by_tier.get(c["classification"], 0) + 1
+        print(f"Case gallery: {len(cases['data'])} cases {by_tier}")
+
+        if not releases:
+            prune_orphan_tiles({c["project_id"] for c in cases["data"]}, output)
+    else:
+        print("No showcase verifications found — leaving cases.json untouched.")
+
     manifest = {
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": "DPWH transparency-portal contract list via bettergov "
@@ -512,7 +987,23 @@ def main() -> None:
         "with_coordinates": int(df[["lat", "lng"]].notna().all(axis=1).sum()),
         "classified_count": len(classification),
         "not_visible_count": int(len(nv)),
+        "verified_count": int((df["verification_status"] == "VERIFIED").sum()),
         "absence_cut": ABSENCE_CUT,
+        # Identify the actual BetterGov input bytes, independent of the legacy
+        # HuggingFace pin used by the original adapter. The source date is unknown.
+        "source_revision": hashlib.sha256(args.parquet.read_bytes()).hexdigest(),
+        "source_date": None,
+        "source_date_note": (
+            "Original BetterGov download date is not recorded; identify the snapshot by SHA-256."
+        ),
+        "source_records": len(full),
+        "map_files": map_files,
+        "mapped_categories": {
+            kind: int(count) for kind, count in projects_by_type(projects).items()
+        },
+        "revoked_firms": ct["firms"],
+        "revoked_contracts": ct["contracts"],
+        "flood_event": FLOOD_EVENT["name"],
         "sha256": hashes,
     }
     if releases:
