@@ -24,6 +24,11 @@ as **not assessed**. Flood-control satellite tiers remain separate; road and bri
 tiers require [reviewed evidence releases](docs/experiments/map-integration.md).
 Source categories do not imply satellite verification.
 
+On mobile, open the site menu and choose **Add to Home Screen**. Supporting browsers
+offer an install prompt; Safari users get Share → Add to Home Screen instructions.
+The Home Screen icon uses the existing favicon artwork, and the site opens in a
+standalone window. Map data and imagery still require an internet connection.
+
 The live-site description and screenshots below describe upstream Tulay Pinoy;
 this fork's generated dataset and category coverage differ.
 

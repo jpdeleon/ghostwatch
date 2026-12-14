@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Hanken_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import { LangProvider } from "@/lib/lang";
+import { withBase } from "@/lib/api";
 
 // Sentinel Instrument type system — a sharp grotesk display, a humanist grotesk
 // body, and a precise mono reserved for measured data (coords, %, ₱, dates).
@@ -23,6 +24,17 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://tulaypinoy.ph"),
+  manifest: withBase("/manifest.webmanifest"),
+  appleWebApp: { capable: true, title: "Tulay Pinoy", statusBarStyle: "default" },
+  // Explicit, base-prefixed favicon links: under /ghostwatch the browser's
+  // implicit /favicon.ico lookup hits the domain root, not the site.
+  icons: {
+    icon: [
+      { url: withBase("/icon.svg"), type: "image/svg+xml" },
+      { url: withBase("/favicon.ico"), sizes: "any" },
+    ],
+    apple: [{ url: withBase("/apple-touch-icon.png"), sizes: "180x180", type: "image/png" }],
+  },
   title: "Tulay Pinoy: construction, from space",
   description:
     "Completed DPWH projects across the Philippines, mapped from the public record and checked against free Sentinel-2 imagery. The map shows where construction is visible from space and where it is not. Open-source: clone it, point it at any country.",
@@ -35,6 +47,8 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+export const viewport: Viewport = { themeColor: "#0b0e0f" };
 
 export default function RootLayout({
   children,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { STRINGS, useLang } from "@/lib/lang";
+import AddToHomeScreen from "./AddToHomeScreen";
 
 const NAV = [
   { href: "/map", label: "Map" },
@@ -56,7 +57,7 @@ export default function Header() {
 
   return (
     <header
-      className="fixed inset-x-0 top-0 z-50"
+      className="fixed inset-x-0 top-0 z-[3000]"
       style={{
         backgroundColor: "rgba(11, 14, 15, 0.88)",
         borderBottom: "1px solid var(--color-border)",
@@ -142,7 +143,7 @@ export default function Header() {
         }}
         aria-hidden={!open}
       >
-        <div className="min-h-0">
+        <div className="max-h-[calc(100dvh-3.5rem)] min-h-0 overflow-y-auto overscroll-contain">
           <div className="flex flex-col px-5 py-2">
             {NAV.map((item) => {
               const active = isActive(item.href);
@@ -168,6 +169,7 @@ export default function Header() {
                 </Link>
               );
             })}
+            <AddToHomeScreen menuOpen={open} />
           </div>
         </div>
       </nav>
