@@ -3,8 +3,11 @@
 The bridge experiment now has an executable preparation, review, imagery and held-out
 evaluation workflow. It implements the hypotheses in the
 [bridge assessment proposal](../bridge-assessment-proposal.md), not production bridge
-tiers. Independent labels, verified geometry, live Earth Engine execution and measured
-results remain pending. No bridge classifications or map assets are published.
+tiers. The [real imagery review batch](../../data/reviews/2026-12-07/README.md)
+records 11 user-accepted image-bound bridge AI proposals, without certifying
+independent inspection. Verified crossing/approach geometry, crossing types,
+applicable widths, live bridge measurements and held-out results remain pending.
+The batch is pilot-only. No bridge classifications or map assets are published.
 
 ## Prepare the frozen review sample
 
@@ -27,7 +30,9 @@ review edits belong in copies of its CSV and geometry template.
 The committed `data/experiments/bridges/sample.csv` contains 100 candidates across
 17 regions, including six mixed Bridges/Roads contracts. Its manifest freezes 70 tuning
 and 30 evaluation IDs and records the source parquet and initial review-sheet SHA-256.
-All reviews are pending; labels, measured widths and reviewed crossing types are blank.
+In this immutable input template, all reviews are pending; labels, measured widths
+and reviewed crossing types are blank. Later proposal acceptances are recorded
+separately in `data/reviews/2026-12-07/`, rather than editing the frozen sample.
 The adjacent `.geometry.geojson` contains null geometries and pending verification.
 These are review inputs, not measured results.
 
@@ -110,6 +115,10 @@ the specified offset. The runner always uses the frozen parquet's coordinates an
 construction dates, rather than reviewer-edited copies of those metadata fields.
 
 ## Run dated Sentinel-2 measurements
+
+The [independent imagery review packet](imagery-review.md) prepares dated images,
+human review exports and a bridge tracing canvas. It also documents local Earth
+Engine OAuth; the service-account key below is optional when OAuth is configured.
 
 Freeze geometry, reducer and thresholds using tuning examples before inspecting
 held-out predictions. Never choose parameters from the evaluation rows.

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "kind": "approved_road_pilot",
+  "publication_ready": false,
+  "release_artifact": false,
+  "full_sample_review_complete": false,
+  "reviewer": "jerome",
+  "label_provenance": "AI proposals explicitly accepted by the user",
+  "independent_review_certified": false,
+  "approved_road_count": 21,
+  "measured_count": 21,
+  "class_counts": {
+    "no_change": 14,
+    "partial_construction": 6,
+    "insufficient_data": 1
+  },
+  "reason_counts": {
+    "assessed": 20,
+    "invalid_or_unavailable_date_windows": 1
+  },
+  "held_out_descriptive_metrics": {
+    "count": 5,
+    "cannot_tell": 2,
+    "detection_on_built": {
+      "numerator": 0,
+      "denominator": 3,
+      "rate": 0.0,
+      "wilson95": [
+        0,
+        0.5615060804490177
+      ]
+    },
+    "no_change_on_built": {
+      "numerator": 2,
+      "denominator": 3,
+      "rate": 0.6666666666666666,
+      "wilson95": [
+        0.2076549551264879,
+        0.9385096847238394
+      ]
+    },
+    "no_change_on_not_visible": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null,
+      "wilson95": null
+    },
+    "inconclusive_on_known": {
+      "numerator": 1,
+      "denominator": 3,
+      "rate": 0.3333333333333333,
+      "wilson95": [
+        0.0614903152761605,
+        0.7923450448735121
+      ]
+    }
+  },
+  "held_out_label_counts": {
+    "built": 3,
+    "cannot_tell": 2
+  },
+  "limitations": [
+    "Remaining frozen sample rows have not completed review; this is not the full experiment.",
+    "User-accepted AI labels do not independently certify imagery or contract association.",
+    "A cannot_tell held-out label supplies no detection/absence accuracy denominator.",
+    "Bridge measurements require separately verified crossing and approach geometry.",
+    "Thresholds and parameters are existing defaults, without tuning on these predictions."
+  ],
+  "parameters": {
+    "as_of": "2026-12-09",
+    "buffer_m": 500,
+    "reducer": "mean",
+    "classifier_thresholds": {
+      "ndbi": 0.1,
+      "ndvi": 0.15,
+      "bsi": 0.1
+    },
+    "collection": "COPERNICUS/S2_SR_HARMONIZED",
+    "scale_m": 20,
+    "window_days": 365,
+    "clear_scl_classes": [
+      4,
+      5,
+      6
+    ],
+    "minimum_clear_fraction": 0.25
+  },
+  "input_sha256": {
+    "decision": "74a42551f1be1503c44f4e556367efef36f9fa82458bc16a102fde13e938105f",
+    "packet": "e2dd0ba8f2e10242e904ab8ba841b1b361bad531b0ecf255382fe304339206dc",
+    "manifest": "1f2b9bfc812663dd25c5bf0c69d57a32fd6f31e5cc7a6a9628f016b53da4edb1",
+    "sample": "7db14166d25a695a9453b6c12a27bc59b581384405e9cdfe8f6220f195c57374",
+    "parquet": "ccccb656c19aff648e5d3d2b46e80b9ac924c4af2b955cc5cd2e553c9747da39"
+  },
+  "measurements_sha256": "26c78b7cfe9b93cee0ea5ca432c3e14edbde592d2cfc71fad1bfdb8cf1310aa3",
+  "accepted_labels_sha256": "05fd7c4b1c763218d66496002c99d05e04015ce84461c5e0f31630deef4d06cd",
+  "code_sha256": {
+    "approved_road_pilot.py": "50ce77f1a648a0595c8638e299df680ef8e87b1ca9085c067606ae89d8079934",
+    "road_imagery.py": "607633e9f027fb495742ac8a2494800192418867b0fd8ce8106ddcf07542dd37",
+    "calibrate_classifier.py": "8982e537a68bbce8f00e81e1a396bd33c6e8a3547c6327071f00c91f71a45db6",
+    "experiment_common.py": "6f27ca3bf2b509faaaac1485b03556406f24e12feb79632b1e6d5548d10b357d",
+    "../ghostwatch/core/classifier.py": "67b59947c62925dcb6695a0785e77fe7896fef952dccfe44950f9d84f3e16fac"
+  },
+  "completed_at_utc": "2026-12-08T15:29:57.253807+00:00"
+}

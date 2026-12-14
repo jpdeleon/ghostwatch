@@ -13,6 +13,16 @@ bridge tiers are available yet. The separate
 preview can be promoted. Released road/bridge observations do not use the flood-control
 absence score or cutoffs.
 
+The [real imagery review and pilot](../data/reviews/2026-12-07/README.md) records
+user-accepted AI proposals and actual Sentinel-2 road measurements, separately from
+full experiment certification. The expanded 500 m mean-buffer pilot detected 0 of
+3 known built held-out roads, with no threshold changes. It supports no broad road
+release: raw `no_change` on a built road is not an absence finding. Independent
+inspection is not certified, 217 road/bridge reviews remain unresolved, and bridge
+geometry and measurements remain pending. Production data is unchanged. See the
+[imagery review guide](experiments/imagery-review.md) for dated Wayback retrieval,
+review exports and shared experiment authentication.
+
 ---
 
 ## The Core Insight

@@ -84,14 +84,20 @@ the allowlist. Earth Engine credentials are required to run the imagery step.
 for completed new crossings, with reproducible keyword pools and independent imagery
 review. The [executable bridge workflow](experiments/bridges.md) now prepares a
 frozen 100-contract sample, validates reviewed crossing/approach polygons, measures
-dated cloud-masked NDBI/NDVI/BSI/NDWI evidence and evaluates held-out rows. Labels,
-verified geometry, live measurements and results remain pending. Its geometry and
-width parameters are hypotheses to validate before any bridge tiers ship. Bridges
-remain context today.
+dated cloud-masked NDBI/NDVI/BSI/NDWI evidence and evaluates held-out rows. The
+[real imagery review batch](../data/reviews/2026-12-07/README.md) records user acceptance
+of 11 image-bound bridge AI proposals; independent inspection is not certified.
+Verified geometry, crossing types, applicable widths and bridge measurements remain
+pending. Its geometry and width parameters are hypotheses to validate before any
+bridge tiers ship. Bridges remain context today.
 
 The [new-road experiment](experiments/new-roads.md) also supplies frozen sampling,
 independent labels, project-dated imagery and held-out evaluation. Use that workflow
 for release evidence; the calibration allowlist above is an exploratory baseline.
+The batch also records 21 accepted road proposals and an expanded live pilot with
+0/3 detection on known built held-out roads. It retains 217 unresolved road/bridge
+projects and one wrong-city source-point exclusion. This is pilot-only evidence,
+not a completed full-sample evaluation or support for a broad road release.
 The [reviewed release workflow](experiments/map-integration.md) now connects either
 experiment to explicit scientific acceptance, per-project decisions, a coordinated
 bake preview, promotion and rollback. Reports alone never activate tiers. No real

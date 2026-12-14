@@ -27,20 +27,38 @@ from ghostwatch.core.classifier import classify_change, is_ghost_project  # noqa
 PARQUET = "data/raw/dpwh/dpwh_projects.parquet"
 CHUNK = 150  # points per reduceRegions getInfo call
 AFTER_WINDOW = ("2024-01-01", "2025-12-31")  # latest clear imagery
+DEFAULT_EE_KEY = Path("~/Desktop/leaves-ph/.ee-key.json").expanduser()
 
 
 def init_gee():
+    """Use an explicit service key or the user's existing Earth Engine login.
+
+    An invalid explicit key or a service failure is an error, never an implicit
+    switch to another account/project. Placeholder repository settings are ignored.
+    """
     import ee
 
-    key = os.path.expanduser(
-        os.environ.get("GHOSTWATCH_EE_KEY", "~/Desktop/leaves-ph/.ee-key.json")
-    )
-    info = json.load(open(key))
-    creds = ee.ServiceAccountCredentials(info["client_email"], key)
-    try:
-        ee.Initialize(creds, project=info.get("project_id"))
-    except Exception:
-        ee.Initialize(creds)
+    from ghostwatch.config import get_settings
+
+    override = os.environ.get("GHOSTWATCH_EE_KEY")
+    key = Path(override).expanduser() if override else DEFAULT_EE_KEY
+    project = get_settings().gee_project.strip()
+    if project == "your-gee-project-id":
+        project = ""
+    if override or key.is_file():
+        with key.open() as handle:
+            info = json.load(handle)
+        creds = ee.ServiceAccountCredentials(info["client_email"], str(key))
+        project = project or info.get("project_id", "")
+    else:
+        creds = ee.data.get_persistent_credentials()
+        project = project or getattr(creds, "quota_project_id", None)
+    if not project:
+        raise ValueError(
+            "Set an Earth Engine-enabled project with `earthengine set_project PROJECT_ID` "
+            "or GHOSTWATCH_GEE_PROJECT before running imagery"
+        )
+    ee.Initialize(credentials=creds, project=project)
     return ee
 
 
@@ -126,11 +144,6 @@ def main():
     ap.add_argument("--out", default="tmp/calib.csv")
     ap.add_argument("--buffer", type=int, default=500)
     ap.add_argument("--reducer", default="mean", help="mean | pNN (e.g. p85)")
-    ap.add_argument(
-        "--no-resume",
-        action="store_true",
-        help="Ignore an existing --out checkpoint and recompute everything",
-    )
     args = ap.parse_args()
 
     df = pd.read_parquet(PARQUET)
@@ -158,29 +171,15 @@ def main():
         )
         print(f"[calib] sampled {len(sub)} stratified across regions")
 
-    # Resume: rows already in the checkpoint are skipped so a crash late in a
-    # multi-hour GEE run does not re-burn quota on completed work.
-    records = []
-    done_ids: set[str] = set()
-    if not args.no_resume and Path(args.out).exists():
-        prev = pd.read_csv(args.out, dtype={"contractId": str})
-        records = prev.to_dict("records")
-        done_ids = set(prev["contractId"].astype(str))
-        print(f"[calib] resuming from {args.out}: {len(done_ids)} rows already done")
-        sub = sub[~sub["contractId"].astype(str).isin(done_ids)]
-        print(f"[calib] {len(sub)} candidates remaining")
-
     ee = init_gee()
     reducer_obj, suffix = make_reducer(ee, args.reducer)
     print(f"[calib] GEE initialized | buffer={args.buffer}m reducer={args.reducer}")
 
-    failed_chunks = 0
-    failed_rows = 0
-    # The AFTER window is year-independent: build its composite once, not per bucket.
-    acomp = index_image(ee, s2_composite(ee, *AFTER_WINDOW))
+    records = []
     for yr, grp in sub.groupby("infraYear"):
         before = (f"{yr - 1}-01-01", f"{yr}-06-30")
         bcomp = index_image(ee, s2_composite(ee, *before))
+        acomp = index_image(ee, s2_composite(ee, *AFTER_WINDOW))
         rows = list(grp.itertuples())
         for i in range(0, len(rows), CHUNK):
             chunk = rows[i : i + CHUNK]
@@ -188,15 +187,8 @@ def main():
                 bres = reduce_points(ee, bcomp, chunk, args.buffer, reducer_obj, suffix)
                 ares = reduce_points(ee, acomp, chunk, args.buffer, reducer_obj, suffix)
             except Exception as exc:
-                print(f"[calib] batch fail yr={yr} i={i}: {exc} — retrying once")
-                try:
-                    bres = reduce_points(ee, bcomp, chunk, args.buffer, reducer_obj, suffix)
-                    ares = reduce_points(ee, acomp, chunk, args.buffer, reducer_obj, suffix)
-                except Exception as exc2:
-                    failed_chunks += 1
-                    failed_rows += len(chunk)
-                    print(f"[calib] batch fail yr={yr} i={i} after retry, skipping: {exc2}")
-                    continue
+                print(f"[calib] batch fail yr={yr} i={i}: {exc}")
+                continue
             for r in chunk:
                 pid = str(r.contractId)
                 b, a = bres.get(pid, {}), ares.get(pid, {})
@@ -229,8 +221,8 @@ def main():
                     }
                 )
             print(
-                f"[calib] yr={yr} processed {min(i + CHUNK, len(rows))}/{len(rows)} "
-                f"| total={len(records)}",
+                f"[calib] yr={yr} processed {min(i + CHUNK, len(rows))}/{len(rows)}"
+                f" | total={len(records)}",
                 flush=True,
             )
         # checkpoint after each infraYear bucket so partial results are consumable
@@ -242,16 +234,11 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(args.out, index=False)
     print(f"\n[calib] wrote {len(out)} rows -> {args.out}")
-    if failed_chunks:
-        print(
-            f"[calib] WARNING: {failed_chunks} chunks ({failed_rows} projects) failed after "
-            f"retry and are MISSING from the output. Re-run the same command to resume them."
-        )
     print("\n=== change_class distribution ===")
     print(out["change_class"].value_counts())
     print(
-        f"\n=== FLAG RATE: {out['flagged'].mean() * 100:.1f}% "
-        f"({int(out['flagged'].sum())}/{len(out)}) ==="
+        f"\n=== FLAG RATE: {out['flagged'].mean() * 100:.1f}%"
+        f" ({int(out['flagged'].sum())}/{len(out)}) ==="
     )
     print("\n=== flag reason ===")
     print(out["reason"].value_counts())
@@ -260,8 +247,8 @@ def main():
         print(f"\n=== assessable only (had imagery): {len(assessable)} ===")
         print(f"flag rate among assessable: {assessable['flagged'].mean() * 100:.1f}%")
         print(
-            f"flagged ₱ value: {out[out['flagged']]['budget'].sum() / 1e9:.1f}B "
-            f"of {out['budget'].sum() / 1e9:.1f}B"
+            f"flagged ₱ value: {out[out['flagged']]['budget'].sum() / 1e9:.1f}B"
+            f" of {out['budget'].sum() / 1e9:.1f}B"
         )
 
 
